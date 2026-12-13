@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "tuberunner-youtube-analytics": {
+      "command": "uv",
+      "type": "stdio",
+      "args": [
+        "run",
+        "--quiet",
+        "tuberunner-analytics-mcp"
+      ]
+    }
+  }
+}

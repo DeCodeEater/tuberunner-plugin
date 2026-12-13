@@ -205,3 +205,82 @@ def test_fetch_demographics_geography_subscribers_search_and_engagement() -> Non
     nz = youtube.fetch_engagement_metrics(client, "2026-11-01", "2026-11-28", video_id="dQw4w9WgXcQ")
     assert nz["video_id"] == "dQw4w9WgXcQ"
     assert nz["rates"] == {"like_rate": 0.05, "comment_rate": 0.01, "share_rate": 0.005, "net_subscribers": 10}
+
+
+def test_mcp_config_and_tool_registration() -> None:
+    from tuberunner.analytics import mcp_server
+
+    cfg_path = Path(__file__).resolve().parents[1] / "mcp_config.json"
+    assert cfg_path.is_file()
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    assert "tuberunner-youtube-analytics" in cfg["mcpServers"]
+    srv = cfg["mcpServers"]["tuberunner-youtube-analytics"]
+    assert srv["type"] == "stdio"
+    assert srv["command"] == "uv"
+
+    import asyncio
+
+    tools = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
+    expected = {
+        "check_auth_status",
+        "get_channel_info",
+        "get_channel_videos",
+        "get_channel_overview",
+        "get_comparison_metrics",
+        "get_video_demographics",
+        "get_geographic_distribution",
+        "get_subscriber_analytics",
+        "get_traffic_sources",
+        "get_search_terms",
+        "get_audience_retention",
+        "get_engagement_metrics",
+    }
+    assert expected.issubset(tools)
+    assert len(tools) == 12
+
+
+def test_mcp_check_auth_status_offline_and_import_stdout(tmp_path: Path, monkeypatch) -> None:
+    from tuberunner.analytics import mcp_server
+
+    monkeypatch.setenv("TUBERUNNER_HOME", str(tmp_path))
+    monkeypatch.delenv("TUBERUNNER_CHANNEL", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    res = json.loads(mcp_server.check_auth_status())
+    assert res["authenticated"] is False
+    assert res["channels"] == []
+
+    proc = subprocess.run(
+        [sys.executable, "-c", "import tuberunner.analytics.mcp_server"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+
+
+def test_mcp_mocked_tools_and_channel_resolution(tmp_path: Path, monkeypatch) -> None:
+    from tuberunner.analytics import mcp_server
+
+    tokens = tmp_path / "tokens"
+    tokens.mkdir(parents=True)
+    (tokens / "my-chan.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("TUBERUNNER_HOME", str(tmp_path))
+    monkeypatch.delenv("TUBERUNNER_CHANNEL", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert mcp_server._resolve_channel() == "my-chan"
+
+    fake = _FakeClient(
+        [
+            {
+                "columnHeaders": [{"name": "ageGroup"}, {"name": "gender"}, {"name": "viewerPercentage"}],
+                "rows": [["age18-24", "female", 40.0]],
+            }
+        ]
+    )
+    monkeypatch.setattr(mcp_server, "_get_client", lambda ch=None: ("my-chan", fake))
+    out = json.loads(mcp_server.get_video_demographics(start_date="2026-11-01", end_date="2026-11-28"))
+    assert out["channel_slug"] == "my-chan"
+    assert out["demographics"] == [{"ageGroup": "age18-24", "gender": "female", "viewerPercentage": 40.0}]

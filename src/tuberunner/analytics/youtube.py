@@ -978,6 +978,12 @@ def cmd_postmortem(args) -> int:
     return 0
 
 
+def cmd_mcp(_args) -> int:
+    from tuberunner.analytics.mcp_server import main as mcp_main
+
+    return mcp_main()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -995,6 +1001,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("project", type=Path)
     p.add_argument("--draft", type=Path, help="the CapCut draft_content.json the upload was exported from")
     p.set_defaults(fn=cmd_postmortem)
+    p = sub.add_parser("mcp", help="run the read-only YouTube Analytics MCP server over stdio")
+    p.set_defaults(fn=cmd_mcp)
     args = ap.parse_args(argv)
     return args.fn(args)
 
