@@ -76,6 +76,38 @@ def _cmd_playbook_pack_init(args: argparse.Namespace) -> int:
     return 0
 
 
+_RESEARCH_TOOLS: dict[str, str] = {
+    "titles": "tuberunner.research.titles",
+    "thumbnails": "tuberunner.research.thumbnails",
+    "metadata": "tuberunner.research.metadata",
+    "scripts": "tuberunner.research.scripts",
+    "videos": "tuberunner.research.videos",
+    "audio-bgm": "tuberunner.research.audio_bgm",
+    "gemini-watch": "tuberunner.research.gemini_watch",
+}
+
+
+def _cmd_analyze_raw(rest: list[str]) -> int:
+    from tuberunner.research.reference import main as analyze_main
+
+    return int(analyze_main(rest))
+
+
+def _cmd_research_raw(tool: str, rest: list[str]) -> int:
+    import importlib
+
+    mod = importlib.import_module(_RESEARCH_TOOLS[tool])
+    return int(mod.main(rest))
+
+
+def _cmd_analyze(args: argparse.Namespace) -> int:
+    return _cmd_analyze_raw(list(args.rest))
+
+
+def _cmd_research(args: argparse.Namespace) -> int:
+    return _cmd_research_raw(args.tool, list(args.rest))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level ArgumentParser for TubeRunner."""
     parser = argparse.ArgumentParser(
@@ -168,13 +200,41 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_pack_init.set_defaults(func=_cmd_playbook_pack_init)
 
+    # analyze (delegates to reference.main)
+    p_analyze = subparsers.add_parser(
+        "analyze",
+        add_help=False,
+        help="Analyze a finished reference video locally (shot rhythm, loudness, contact sheet)",
+    )
+    p_analyze.add_argument("rest", nargs=argparse.REMAINDER)
+    p_analyze.set_defaults(func=_cmd_analyze)
+
+    # research (delegates to tuberunner.research.<tool>.main)
+    p_research = subparsers.add_parser(
+        "research",
+        help="Run competitor YouTube research tools (titles, thumbnails, metadata, scripts, videos, audio-bgm, gemini-watch)",
+    )
+    p_research.add_argument(
+        "tool",
+        choices=sorted(_RESEARCH_TOOLS),
+        help="Research tool to run",
+    )
+    p_research.add_argument("rest", nargs=argparse.REMAINDER)
+    p_research.set_defaults(func=_cmd_research)
+
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point."""
+    raw = list(argv) if argv is not None else sys.argv[1:]
+    if raw and raw[0] == "analyze":
+        return _cmd_analyze_raw(raw[1:])
+    if len(raw) >= 2 and raw[0] == "research" and raw[1] in _RESEARCH_TOOLS:
+        return _cmd_research_raw(raw[1], raw[2:])
+
     parser = build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
+    args = parser.parse_args(raw)
     return int(args.func(args))
 
 
