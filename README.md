@@ -32,7 +32,7 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 | `tuberunner playbook-pack init` | Scaffold a standalone sellable Antigravity add-on playbook plugin (`tuberunner-playbook-<slug>`) |
 | `tuberunner analyze <video> --out-dir <dir>` | Local reference-video analyzer (shot rhythm, LUFS loudness, contact sheet) |
 | `tuberunner research titles\|thumbnails\|metadata\|scripts\|videos\|audio-bgm\|gemini-watch` | Competitor channel research tools |
-| `tuberunner analytics auth\|reach-job\|pull\|link\|postmortem` | Read-only YouTube Analytics & retention post-mortem generator |
+| `tuberunner analytics auth\|reach-job\|pull\|link\|postmortem\|mcp` | Read-only YouTube Analytics, retention post-mortems, and stdio MCP server |
 | `tuberunner edit chatcut-check\|check\|tts\|probe\|frames\|shots\|render` | Timeline duplicate/copyright checks, TTS, probing, contact sheets, and ffmpeg render |
 | `tuberunner watch join <project>` | Join `footage-watcher` part beat logs into `WATCH.md` and `cuts.csv` |
 | `tuberunner subtitles search\|download` | Search and download `.srt` subtitles from OpenSubtitles |
@@ -56,6 +56,7 @@ uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format short
 ## Plugin Layout
 
 - `plugin.json` — Antigravity plugin manifest
+- `mcp_config.json` — Bundled `tuberunner-youtube-analytics` read-only stdio MCP server (`tuberunner-analytics-mcp`)
 - `rules/AGENTS.md` — Always-on workspace, copyright/originality, and media-proxy rules
 - `skills/` — `channel-onboarding`, `channel-research`, `reference-video-analysis`, `channel-analytics`, `video-production`
 - `agents/` — `footage-watcher`, `video-editor`, `script-reviewer`
