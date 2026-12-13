@@ -108,6 +108,16 @@ def _cmd_research(args: argparse.Namespace) -> int:
     return _cmd_research_raw(args.tool, list(args.rest))
 
 
+def _cmd_analytics_raw(rest: list[str]) -> int:
+    from tuberunner.analytics.youtube import main as analytics_main
+
+    return int(analytics_main(rest))
+
+
+def _cmd_analytics(args: argparse.Namespace) -> int:
+    return _cmd_analytics_raw(list(args.rest))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level ArgumentParser for TubeRunner."""
     parser = argparse.ArgumentParser(
@@ -222,6 +232,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_research.add_argument("rest", nargs=argparse.REMAINDER)
     p_research.set_defaults(func=_cmd_research)
 
+    # analytics (delegates to tuberunner.analytics.youtube.main)
+    p_analytics = subparsers.add_parser(
+        "analytics",
+        add_help=False,
+        help="Pull YouTube Analytics, link uploads, and generate retention post-mortems",
+    )
+    p_analytics.add_argument("rest", nargs=argparse.REMAINDER)
+    p_analytics.set_defaults(func=_cmd_analytics)
+
     return parser
 
 
@@ -230,6 +249,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw = list(argv) if argv is not None else sys.argv[1:]
     if raw and raw[0] == "analyze":
         return _cmd_analyze_raw(raw[1:])
+    if raw and raw[0] == "analytics":
+        return _cmd_analytics_raw(raw[1:])
     if len(raw) >= 2 and raw[0] == "research" and raw[1] in _RESEARCH_TOOLS:
         return _cmd_research_raw(raw[1], raw[2:])
 
