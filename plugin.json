@@ -1,0 +1,12 @@
+{
+  "name": "tuberunner",
+  "displayName": "TubeRunner",
+  "version": "0.1.0",
+  "description": "End-to-end YouTube channel operating system: competitor research, reference video analysis, custom niche playbooks, production checks, and analytics post-mortems.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Set up a new YouTube channel workspace with TubeRunner",
+    "Research a competitor YouTube channel and build my niche playbook",
+    "Pull my YouTube analytics and generate a retention post-mortem"
+  ]
+}
