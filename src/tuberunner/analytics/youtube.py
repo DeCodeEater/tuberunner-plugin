@@ -81,6 +81,21 @@ def token_path(channel: str) -> Path:
     return config_dir() / "tokens" / f"{channel}.json"
 
 
+def list_authenticated_channels() -> list[str]:
+    """Return sorted channel slugs that have saved OAuth token files."""
+    tokens_dir = config_dir() / "tokens"
+    if not tokens_dir.is_dir():
+        return []
+    return sorted(p.stem for p in tokens_dir.glob("*.json") if p.is_file())
+
+
+def default_date_range(days: int = 28, today: date | None = None) -> tuple[str, str]:
+    """Return (start_iso, end_iso) ending at `today` (UTC date if omitted)."""
+    end_d = today or datetime.now(timezone.utc).date()
+    start_d = end_d - timedelta(days=max(1, days))
+    return start_d.isoformat(), end_d.isoformat()
+
+
 def _find_workspace_root(start: Path) -> Path | None:
     cur = start.resolve()
     for candidate in (cur, *cur.parents):
@@ -535,6 +550,139 @@ def fetch_traffic(client: Client, video_id: str, start: str, end: str) -> dict[s
     rows = analytics_query(client, start, end, metrics="views,estimatedMinutesWatched",
                            dimensions="insightTrafficSourceType", filters=f"video=={video_id}", sort="-views")
     return {r.pop("insightTrafficSourceType"): r for r in rows}
+
+
+def _video_filter(video_id: str | None) -> str | None:
+    return f"video=={parse_video_id(video_id)}" if video_id else None
+
+
+def fetch_channel_overview(client: Client, start: str, end: str) -> dict[str, Any]:
+    """Fetch channel summary and aggregate analytics metrics for a date range."""
+    info = fetch_channel(client)
+    rows = analytics_query(client, start, end, metrics=VIDEO_TOTAL_METRICS)
+    return {
+        "channel": info,
+        "range": [start, end],
+        "metrics": rows[0] if rows else {},
+    }
+
+
+def fetch_period_comparison(
+    client: Client, start1: str, end1: str, start2: str, end2: str
+) -> dict[str, Any]:
+    """Compare aggregate channel metrics between two date ranges."""
+    rows1 = analytics_query(client, start1, end1, metrics=VIDEO_TOTAL_METRICS)
+    rows2 = analytics_query(client, start2, end2, metrics=VIDEO_TOTAL_METRICS)
+    m1 = rows1[0] if rows1 else {}
+    m2 = rows2[0] if rows2 else {}
+    changes: dict[str, dict[str, Any]] = {}
+    for key in VIDEO_TOTAL_METRICS.split(","):
+        v1 = float(m1.get(key, 0) or 0)
+        v2 = float(m2.get(key, 0) or 0)
+        delta = round(v2 - v1, 4)
+        pct = round((v2 - v1) / v1 * 100, 2) if v1 else None
+        changes[key] = {"delta": delta, "pct_change": pct}
+    return {
+        "period1": {"range": [start1, end1], "metrics": m1},
+        "period2": {"range": [start2, end2], "metrics": m2},
+        "changes": changes,
+    }
+
+
+def fetch_demographics(
+    client: Client, start: str, end: str, video_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Fetch viewer percentage broken down by ageGroup and gender."""
+    params: dict[str, Any] = {
+        "metrics": "viewerPercentage",
+        "dimensions": "ageGroup,gender",
+        "sort": "gender,ageGroup",
+    }
+    vf = _video_filter(video_id)
+    if vf:
+        params["filters"] = vf
+    return analytics_query(client, start, end, **params)
+
+
+def fetch_geography(
+    client: Client, start: str, end: str, video_id: str | None = None, limit: int = 25
+) -> list[dict[str, Any]]:
+    """Fetch top countries by views, watch time, and average view metrics."""
+    params: dict[str, Any] = {
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage",
+        "dimensions": "country",
+        "sort": "-views",
+        "maxResults": max(1, min(limit, 200)),
+    }
+    vf = _video_filter(video_id)
+    if vf:
+        params["filters"] = vf
+    return analytics_query(client, start, end, **params)
+
+
+def fetch_subscriber_analytics(
+    client: Client, start: str, end: str, video_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Fetch views and watch metrics split by subscribedStatus."""
+    params: dict[str, Any] = {
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage",
+        "dimensions": "subscribedStatus",
+    }
+    vf = _video_filter(video_id)
+    if vf:
+        params["filters"] = vf
+    return analytics_query(client, start, end, **params)
+
+
+def fetch_search_terms(
+    client: Client, start: str, end: str, video_id: str | None = None, limit: int = 25
+) -> list[dict[str, Any]]:
+    """Fetch top YouTube search terms driving views and watch time."""
+    flt = "insightTrafficSourceType==YT_SEARCH"
+    vf = _video_filter(video_id)
+    if vf:
+        flt = f"{vf};{flt}"
+    return analytics_query(
+        client,
+        start,
+        end,
+        metrics="views,estimatedMinutesWatched",
+        dimensions="insightTrafficSourceDetail",
+        filters=flt,
+        sort="-views",
+        maxResults=max(1, min(limit, 200)),
+    )
+
+
+def fetch_engagement_metrics(
+    client: Client, start: str, end: str, video_id: str | None = None
+) -> dict[str, Any]:
+    """Fetch engagement totals and derived per-view rates."""
+    params: dict[str, Any] = {
+        "metrics": "views,likes,comments,shares,subscribersGained,subscribersLost",
+    }
+    vf = _video_filter(video_id)
+    if vf:
+        params["filters"] = vf
+    rows = analytics_query(client, start, end, **params)
+    raw = rows[0] if rows else {}
+    views = float(raw.get("views", 0) or 0)
+    likes = float(raw.get("likes", 0) or 0)
+    comments = float(raw.get("comments", 0) or 0)
+    shares = float(raw.get("shares", 0) or 0)
+    gained = int(raw.get("subscribersGained", 0) or 0)
+    lost = int(raw.get("subscribersLost", 0) or 0)
+    return {
+        "range": [start, end],
+        "video_id": parse_video_id(video_id) if video_id else None,
+        "metrics": raw,
+        "rates": {
+            "like_rate": round(likes / views, 5) if views else 0.0,
+            "comment_rate": round(comments / views, 5) if views else 0.0,
+            "share_rate": round(shares / views, 5) if views else 0.0,
+            "net_subscribers": gained - lost,
+        },
+    }
 
 
 def download_reach(client: Client, out_dir: Path) -> int:
