@@ -94,6 +94,7 @@ _EDIT_TOOLS: dict[str, str] = {
     "frames": "tuberunner.editing.frames",
     "shots": "tuberunner.editing.shots",
     "render": "tuberunner.editing.render",
+    "split-movie": "tuberunner.editing.split_movie",
 }
 
 
@@ -158,6 +159,16 @@ def _cmd_subtitles_raw(rest: list[str]) -> int:
 
 def _cmd_subtitles(args: argparse.Namespace) -> int:
     return _cmd_subtitles_raw(list(args.rest))
+
+
+def _cmd_split_movie_raw(rest: list[str]) -> int:
+    from tuberunner.editing.split_movie import main as split_movie_main
+
+    return int(split_movie_main(rest))
+
+
+def _cmd_split_movie(args: argparse.Namespace) -> int:
+    return _cmd_split_movie_raw(list(args.rest))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -286,7 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
     # edit (delegates to tuberunner.editing.<tool>.main)
     p_edit = subparsers.add_parser(
         "edit",
-        help="Run video production & editing tools (chatcut-check, check, tts, probe, frames, shots, render)",
+        help="Run video production & editing tools (chatcut-check, check, tts, probe, frames, shots, render, split-movie)",
     )
     p_edit.add_argument("tool", choices=sorted(_EDIT_TOOLS), help="Editing tool to run")
     p_edit.add_argument("rest", nargs=argparse.REMAINDER)
@@ -310,6 +321,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_subs.add_argument("rest", nargs=argparse.REMAINDER)
     p_subs.set_defaults(func=_cmd_subtitles)
 
+    # split-movie (delegates to tuberunner.editing.split_movie.main)
+    p_split = subparsers.add_parser(
+        "split-movie",
+        add_help=False,
+        help="Split a movie into N parts at dialogue-free pauses with per-part subtitles",
+    )
+    p_split.add_argument("rest", nargs=argparse.REMAINDER)
+    p_split.set_defaults(func=_cmd_split_movie)
+
     return parser
 
 
@@ -324,6 +344,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_watch_raw(raw[1:])
     if raw and raw[0] == "subtitles":
         return _cmd_subtitles_raw(raw[1:])
+    if raw and raw[0] == "split-movie":
+        return _cmd_split_movie_raw(raw[1:])
     if len(raw) >= 2 and raw[0] == "research" and raw[1] in _RESEARCH_TOOLS:
         return _cmd_research_raw(raw[1], raw[2:])
     if len(raw) >= 2 and raw[0] == "edit" and raw[1] in _EDIT_TOOLS:
