@@ -87,12 +87,10 @@ _RESEARCH_TOOLS: dict[str, str] = {
 }
 
 _EDIT_TOOLS: dict[str, str] = {
-    "chatcut-check": "tuberunner.editing.chatcut_check",
     "check": "tuberunner.editing.check",
     "tts": "tuberunner.editing.tts",
     "probe": "tuberunner.editing.probe",
     "frames": "tuberunner.editing.frames",
-    "shots": "tuberunner.editing.shots",
     "render": "tuberunner.editing.render",
 }
 
@@ -137,27 +135,6 @@ def _cmd_edit_raw(tool: str, rest: list[str]) -> int:
 
 def _cmd_edit(args: argparse.Namespace) -> int:
     return _cmd_edit_raw(args.tool, list(args.rest))
-
-
-def _cmd_watch_raw(rest: list[str]) -> int:
-    from tuberunner.watch.join import main as watch_join_main
-
-    args = rest[1:] if rest and rest[0] == "join" else rest
-    return int(watch_join_main(args))
-
-
-def _cmd_watch(args: argparse.Namespace) -> int:
-    return _cmd_watch_raw(list(args.rest))
-
-
-def _cmd_subtitles_raw(rest: list[str]) -> int:
-    from tuberunner.subtitles.opensubtitles import main as subs_main
-
-    return int(subs_main(rest))
-
-
-def _cmd_subtitles(args: argparse.Namespace) -> int:
-    return _cmd_subtitles_raw(list(args.rest))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -286,29 +263,11 @@ def build_parser() -> argparse.ArgumentParser:
     # edit (delegates to tuberunner.editing.<tool>.main)
     p_edit = subparsers.add_parser(
         "edit",
-        help="Run video production & editing tools (chatcut-check, check, tts, probe, frames, shots, render)",
+        help="Run video production & editing tools (check, tts, probe, frames, render)",
     )
     p_edit.add_argument("tool", choices=sorted(_EDIT_TOOLS), help="Editing tool to run")
     p_edit.add_argument("rest", nargs=argparse.REMAINDER)
     p_edit.set_defaults(func=_cmd_edit)
-
-    # watch (delegates to tuberunner.watch.join.main)
-    p_watch = subparsers.add_parser(
-        "watch",
-        add_help=False,
-        help="Join footage-watcher part files into WATCH.md and cuts.csv",
-    )
-    p_watch.add_argument("rest", nargs=argparse.REMAINDER)
-    p_watch.set_defaults(func=_cmd_watch)
-
-    # subtitles (delegates to tuberunner.subtitles.opensubtitles.main)
-    p_subs = subparsers.add_parser(
-        "subtitles",
-        add_help=False,
-        help="Search and download film/video subtitles from OpenSubtitles",
-    )
-    p_subs.add_argument("rest", nargs=argparse.REMAINDER)
-    p_subs.set_defaults(func=_cmd_subtitles)
 
     return parser
 
@@ -320,10 +279,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_analyze_raw(raw[1:])
     if raw and raw[0] == "analytics":
         return _cmd_analytics_raw(raw[1:])
-    if raw and raw[0] == "watch":
-        return _cmd_watch_raw(raw[1:])
-    if raw and raw[0] == "subtitles":
-        return _cmd_subtitles_raw(raw[1:])
     if len(raw) >= 2 and raw[0] == "research" and raw[1] in _RESEARCH_TOOLS:
         return _cmd_research_raw(raw[1], raw[2:])
     if len(raw) >= 2 and raw[0] == "edit" and raw[1] in _EDIT_TOOLS:

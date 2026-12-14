@@ -1,6 +1,6 @@
 # `timeline.json` v3 & `check.json` v1 Contract
 
-`timeline.json` is the contract read by `check.py`, `render.py` and `tts.py` (the cut itself lives in ChatCut, which `chatcut_check.py` reads directly); all fields other than `schema_version`, `canvas`, `sources`, and `video` are optional.
+`timeline.json` is the contract read by `check.py`, `render.py` and `tts.py`; all fields other than `schema_version`, `canvas`, `sources`, and `video` are optional.
 
 ```json
 {

@@ -9,7 +9,7 @@ Limits (also written into every JSON result):
 - Most beds are partly mono. The analyzer learns the music's MID/SIDE balance from moments of
   music without voice (`music_mid_side_gap_db`) and corrects `bed_under_voice_db` with it. When
   under 5% of the runtime is music-only, that balance is a guess (`bed_estimate_reliable: false`).
-- Stereo film audio and SFX also land in SIDE and read as "music".
+- Stereo source audio and SFX also land in SIDE and read as "music".
 - Track changes inside one continuous music segment are not detected.
 
 Usage:
@@ -46,7 +46,7 @@ LIMITATIONS = [
     "SIDE (L-R) is a proxy for the music bed; mono or centre-panned music is invisible to it.",
     "bed_under_voice_db is corrected for the music's mono part using music-only moments; "
     "trust it only when bed_estimate_reliable is true. side_gap_db is the raw MID-SIDE gap.",
-    "Stereo film audio and SFX in SIDE read as music.",
+    "Stereo source audio and SFX in SIDE read as music.",
     "Track changes inside one continuous music segment are not detected.",
     "ducking_db compares music-only stretches (intros, outros, non-narrated beats) with music under "
     "the voice. It shows the bed being louder when nobody talks; it doesn't prove fast sidechain "

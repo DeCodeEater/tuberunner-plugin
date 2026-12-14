@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import array
-import bisect
 import json
 import math
 import re
@@ -19,7 +18,7 @@ from typing import Any, Sequence
 from tuberunner.editing._audio import measure_loudness
 from tuberunner.editing._common import has_tool, load_json, parse_fps, probe_media, run_cmd, save_json, timeline_video_spans
 
-__all__ = ["_check_copyright_cuts", "_check_duplicate_clips", "_check_rewinds", "check_media", "main"]
+__all__ = ["check_media", "main"]
 
 _BLACK_RE = re.compile(r"black_start:(\d+(?:\.\d+)?)\s+black_end:(\d+(?:\.\d+)?)\s+black_duration:(\d+(?:\.\d+)?)")
 _FREEZE_START_RE = re.compile(r"freeze_start:\s*(\d+(?:\.\d+)?)")
@@ -99,175 +98,8 @@ def _scan_edge_audio(media: Path, timeline: dict[str, Any] | None, spans: Sequen
     return warns
 
 
-_CONTINUATION_S = 1 / 60  # half a frame at 30 fps: a gap this small means one clip split in two
-MAX_CLIP_S = 2.0  # core-copyright rule 1: no uninterrupted source clip may reach this (user decision 2026-12-05)
-
-
-def _check_copyright_cuts(
-    spans: Sequence[dict[str, Any]],
-    max_clip_s: float = MAX_CLIP_S,
-    min_gap_s: float = 1.0,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Verify no uninterrupted clip reaches max_clip_s and that clips cut from nearly the same footage don't add up to it.
-
-    Consecutive clips that move forward in one source with less than min_gap_s between them, or that overlap by a
-    few frames, count as one clip.
-    """
-    long_clips: list[dict[str, Any]] = []
-    contiguous_runs: list[dict[str, Any]] = []
-    max_src = 0.0
-    max_tl = 0.0
-
-    run_ids: list[str] = []
-    run_source: str | None = None
-    run_src_s = 0.0
-    run_tl_s = 0.0
-    prev_in = prev_out = 0.0
-
-    def _flush_run() -> None:
-        if len(run_ids) >= 2 and (run_src_s >= max_clip_s or run_tl_s >= max_clip_s):
-            contiguous_runs.append({
-                "ids": list(run_ids),
-                "source": run_source,
-                "run_src_s": round(run_src_s, 3),
-                "run_timeline_s": round(run_tl_s, 3),
-            })
-
-    for s in spans:
-        cid = str(s.get("id", ""))
-        src = str(s.get("source", ""))
-        src_in = float(s["in"])
-        src_out = float(s["out"])
-        src_dur = src_out - src_in
-        tl_dur = float(s["duration"])
-        max_src = max(max_src, src_dur)
-        max_tl = max(max_tl, tl_dur)
-        if src_dur >= max_clip_s or tl_dur >= max_clip_s:
-            long_clips.append({
-                "id": cid,
-                "src_duration_s": round(src_dur, 3),
-                "timeline_duration_s": round(tl_dur, 3),
-            })
-
-        gap = src_in - prev_out
-        if run_source == src and src_in > prev_in and gap < min_gap_s:
-            run_ids.append(cid)
-            run_src_s += src_dur
-            run_tl_s += tl_dur
-        else:
-            _flush_run()
-            run_ids = [cid]
-            run_source = src
-            run_src_s = src_dur
-            run_tl_s = tl_dur
-        prev_in, prev_out = src_in, src_out
-
-    _flush_run()
-    stats = {
-        "max_src_clip_s": round(max_src, 3),
-        "max_timeline_clip_s": round(max_tl, 3),
-        "max_clip_limit_s": max_clip_s,
-        "clips_ge_limit": len(long_clips),
-        "contiguous_runs_ge_limit": len(contiguous_runs),
-    }
-    return long_clips, contiguous_runs, stats
-
-
-def _check_duplicate_clips(
-    spans: Sequence[dict[str, Any]],
-    min_overlap_s: float = 0.15,
-) -> list[dict[str, Any]]:
-    """Detect any pair of spans sharing the same source with overlapping [in, out] intervals."""
-    duplicates: list[dict[str, Any]] = []
-    for i, a in enumerate(spans):
-        a_src = str(a.get("source", ""))
-        a_in, a_out = float(a["in"]), float(a["out"])
-        a_ts = float(a.get("timeline_start", 0.0))
-        for j in range(i + 1, len(spans)):
-            b = spans[j]
-            if str(b.get("source", "")) != a_src:
-                continue
-            overlap = min(a_out, float(b["out"])) - max(a_in, float(b["in"]))
-            if overlap > min_overlap_s:
-                duplicates.append({
-                    "a_id": str(a.get("id", "")),
-                    "b_id": str(b.get("id", "")),
-                    "source": a_src,
-                    "overlap_s": round(overlap, 3),
-                    "adjacent": j == i + 1,
-                    "gap_timeline_s": round(float(b.get("timeline_start", 0.0)) - a_ts, 2),
-                })
-    return duplicates
-
-
-REWIND_MAX_BACK_S = 4.0  # without shot cuts: only short jumps back, which are likely inside one shot
-REWIND_NEAR_S = 0.5  # without shot cuts: the later clip must end within this of where the earlier one began
-REWIND_MAX_BACK_WITH_CUTS_S = 10.0  # with shot cuts, pairs in different shots drop out, so look further back
-REWIND_WINDOW_CLIPS = 3  # how many clips ahead to compare: a repeat two or three clips later is still visible
-
-
-def _check_rewinds(
-    spans: Sequence[dict[str, Any]],
-    cuts: Sequence[float] | None = None,
-    max_back_s: float | None = None,
-    window: int = REWIND_WINDOW_CLIPS,
-) -> list[dict[str, Any]]:
-    """Warn when a clip jumps back into footage a clip shortly before it showed from the same shot.
-
-    The copyright rules allow backward jumps, but splitting a long clip as "later half, then earlier half"
-    plays the same shot twice on screen (John Carter Short, user report 2026-12-05). Fix by trimming the
-    clip, using two forward pieces >= 1.0 s apart, or cutting to a different shot.
-
-    cuts: the film's shot-cut times (source seconds). Without them, a pair within `window` clips is reported
-    when the later clip jumps back <= REWIND_MAX_BACK_S and ends within REWIND_NEAR_S of where the earlier
-    clip began (the "later half, then earlier half" pattern; it also catches adjacent shots placed in reverse,
-    which may be fine). With cuts, any jump back <= REWIND_MAX_BACK_WITH_CUTS_S with no cut between the two
-    in-points is reported. Detected cut lists miss some cuts, so confirm hits by eye.
-    Warning only: never fails a check.
-    """
-    cut_list = sorted(float(c) for c in cuts) if cuts else None
-    reach = max_back_s if max_back_s is not None else (REWIND_MAX_BACK_WITH_CUTS_S if cut_list else REWIND_MAX_BACK_S)
-    hits: list[dict[str, Any]] = []
-    for i, a in enumerate(spans):
-        a_in = float(a["in"])
-        for j in range(i + 1, min(i + 1 + window, len(spans))):
-            b = spans[j]
-            if str(b.get("source", "")) != str(a.get("source", "")):
-                continue
-            b_in = float(b["in"])
-            back = a_in - b_in
-            if back <= _CONTINUATION_S or back > reach:
-                continue
-            if cut_list is not None:
-                k = bisect.bisect_right(cut_list, b_in + _CONTINUATION_S)
-                if k < len(cut_list) and cut_list[k] <= a_in + _CONTINUATION_S:
-                    continue  # a shot cut lies between the two in-points: different shots
-            elif a_in - float(b["out"]) > REWIND_NEAR_S:
-                continue  # b ends well before a began: likely an earlier, different shot
-            hits.append({
-                "a_id": str(a.get("id", "")),
-                "b_id": str(b.get("id", "")),
-                "back_s": round(back, 3),
-                "clips_apart": j - i,
-                "b_timeline_s": round(float(b.get("timeline_start", 0.0)), 3),
-                "cuts_checked": cut_list is not None,
-            })
-    return hits
-
-
-def _load_cuts(path: str | Path) -> list[float]:
-    """Shot-cut times from a JSON file ({"cuts": [...]} or a list) or a text file of numbers."""
-    text = Path(path).read_text(encoding="utf-8")
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        return [float(x) for x in text.split()]
-    return [float(x) for x in (data.get("cuts", []) if isinstance(data, dict) else data)]
-
-
-def check_media(media_path: str | Path, *, timeline: dict[str, Any] | None = None, timeline_path: str | Path | None = None,
-                scene_cuts: Sequence[float] | None = None) -> dict[str, Any]:
-    """Run all physical-only checks and return check.json v1 payload. scene_cuts sharpens the rewind warning."""
+def check_media(media_path: str | Path, *, timeline: dict[str, Any] | None = None, timeline_path: str | Path | None = None) -> dict[str, Any]:
+    """Run all physical-only checks and return check.json v1 payload."""
     media = Path(media_path)
     limitations = ["Physical checks only: story arc, framing taste, BGM fit, and subtitle prose require Agent or human review."]
     checks: dict[str, dict[str, Any]] = {}
@@ -410,59 +242,6 @@ def check_media(media_path: str | Path, *, timeline: dict[str, Any] | None = Non
             status = "fail" if t_fails else ("warn" if t_warns else "pass")
             checks["subtitle_and_timing"] = _entry(status, "; ".join(t_fails + t_warns) if (t_fails or t_warns) else f"{len(subs)} subtitles, {len(narrs)} narration segs, 0 collisions")
 
-    # 8. copyright_cut_safety
-    if not timeline or not spans:
-        checks["copyright_cut_safety"] = _entry("skip", "No timeline video spans to audit")
-    else:
-        long_clips, contiguous_runs, cut_stats = _check_copyright_cuts(spans)
-        telemetry["copyright_cut_stats"] = cut_stats
-        for w in long_clips:
-            review_hints.append({"check": "copyright_cut_safety", "code": "clip_ge_2s", **w})
-        for r in contiguous_runs:
-            review_hints.append({"check": "copyright_cut_safety", "code": "contiguous_run_ge_2s", **r})
-        if long_clips or contiguous_runs:
-            checks["copyright_cut_safety"] = _entry(
-                "fail",
-                f"{len(long_clips)} clip(s) >= {MAX_CLIP_S}s, {len(contiguous_runs)} contiguous same-source run(s) >= {MAX_CLIP_S}s",
-                {"long_clips": long_clips[:20], "contiguous_runs": contiguous_runs[:20], "stats": cut_stats},
-            )
-        else:
-            checks["copyright_cut_safety"] = _entry(
-                "pass",
-                f"max_clip={cut_stats['max_timeline_clip_s']}s (limit < {MAX_CLIP_S}s), 0 violations",
-                cut_stats,
-            )
-
-    # 9. duplicate_source_clips
-    if not timeline or not spans:
-        checks["duplicate_source_clips"] = _entry("skip", "No timeline video spans to audit")
-    else:
-        dups = _check_duplicate_clips(spans)
-        telemetry["duplicate_clip_count"] = len(dups)
-        for d in dups:
-            review_hints.append({"check": "duplicate_source_clips", "code": "duplicate_source_clip", **d})
-        if dups:
-            checks["duplicate_source_clips"] = _entry(
-                "fail",
-                f"{len(dups)} duplicate/overlapping source clip pair(s)",
-                {"duplicates": dups[:20]},
-            )
-        else:
-            checks["duplicate_source_clips"] = _entry("pass", "0 duplicate/overlapping source clip pairs")
-
-    # 10. same_shot_rewinds (soft warn only: a clip jumping back into a shot shown just before reads as a repeat)
-    if not timeline or not spans:
-        checks["same_shot_rewinds"] = _entry("skip", "No timeline video spans to audit")
-    else:
-        rewinds = _check_rewinds(spans, scene_cuts)
-        review_hints.extend({"check": "same_shot_rewinds", "code": "possible_rewind", **r} for r in rewinds)
-        basis = "shot cuts checked" if scene_cuts else "no shot cuts given, so in-shot status is unconfirmed"
-        checks["same_shot_rewinds"] = _entry(
-            "warn" if rewinds else "pass",
-            f"{len(rewinds)} possible same-shot rewind(s) ({basis})",
-            {"rewinds": rewinds[:20]},
-        )
-
     return {"schema_version": 1, "media": str(media), "timeline": str(timeline_path) if timeline_path else None, "ok": all(row["status"] != "fail" for row in checks.values()), "checks": checks, "review_hints": review_hints, "telemetry": telemetry, "limitations": limitations}
 
 
@@ -471,10 +250,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("media", help="Rendered media path.")
     parser.add_argument("--timeline", help="Optional canonical timeline.json to verify geometry/sync/timing against.")
     parser.add_argument("--out", help="Output check.json path (prints to stdout if omitted).")
-    parser.add_argument("--cuts", help="Optional film shot-cut times (JSON {\"cuts\": [...]} or text) to sharpen the same-shot rewind warning.")
     args = parser.parse_args(argv)
     tl = load_json(args.timeline) if args.timeline else None
-    report = check_media(args.media, timeline=tl, timeline_path=args.timeline, scene_cuts=_load_cuts(args.cuts) if args.cuts else None)
+    report = check_media(args.media, timeline=tl, timeline_path=args.timeline)
     save_json(args.out, report) if args.out else sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     return 0 if report["ok"] else 1
 

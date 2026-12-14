@@ -99,6 +99,14 @@ def test_thumbnails_and_titles_helpers() -> None:
     analysis = titles.analyze_title(norm)
     assert analysis["word_count"] == 5
     assert "THIS" in analysis["all_caps_words"]
+    assert analysis["opener_type"] == "question"
+    assert analysis["archetype"] == "question_curiosity"
+
+    assert titles.analyze_title("How to Build a Home Lab in 2026")["archetype"] == "how_to_guide"
+    assert titles.analyze_title("7 Mistakes Ruining Your Mix")["archetype"] == "listicle_or_ranked"
+    assert titles.analyze_title("MacBook Air vs Pro: Which Should You Buy?")["archetype"] == "comparison_vs"
+    assert titles.analyze_title("Stop Doing This Before Every Upload")["archetype"] == "warning_or_mistake"
+    assert titles.analyze_title("I Tried Editing Without a Mouse for 7 Days")["archetype"] == "challenge_or_experiment"
 
 
 def test_videos_and_metadata_helpers() -> None:

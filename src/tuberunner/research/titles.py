@@ -133,75 +133,28 @@ _STOPWORDS = frozenset(
 
 _CONNECTOR_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("but", re.compile(r"\bbut\b", re.IGNORECASE)),
-    ("only_to", re.compile(r"\bonly to\b", re.IGNORECASE)),
-    (
-        "unaware_or_not_knowing",
-        re.compile(
-            r"\b(?:unaware|not knowing|unknowingly|without knowing)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    ("so", re.compile(r"\bso\b", re.IGNORECASE)),
+    ("vs", re.compile(r"\b(?:vs\.?|versus)\b", re.IGNORECASE)),
+    ("how", re.compile(r"\bhow\b", re.IGNORECASE)),
+    ("why", re.compile(r"\bwhy\b", re.IGNORECASE)),
+    ("because", re.compile(r"\bbecause\b", re.IGNORECASE)),
+    ("without", re.compile(r"\bwithout\b", re.IGNORECASE)),
     ("after", re.compile(r"\bafter\b", re.IGNORECASE)),
-    ("when", re.compile(r"\bwhen\b", re.IGNORECASE)),
+    ("before", re.compile(r"\bbefore\b", re.IGNORECASE)),
     ("until", re.compile(r"\buntil\b", re.IGNORECASE)),
-    ("where", re.compile(r"\bwhere\b", re.IGNORECASE)),
-    ("while", re.compile(r"\bwhile\b", re.IGNORECASE)),
-    (
-        "to_save_or_in_order_to",
-        re.compile(r"\b(?:in order to|to save|to survive|to escape|to stop)\b", re.IGNORECASE),
-    ),
-    ("causing", re.compile(r"\bcausing\b", re.IGNORECASE)),
-    ("must_or_forced_to", re.compile(r"\b(?:must|forced to|has to|have to)\b", re.IGNORECASE)),
+    ("actually", re.compile(r"\bactually\b", re.IGNORECASE)),
 )
 
-_TIME_WORLD_OPENER_RE = re.compile(
-    r"^(?:in\s+(?:the\s+)?(?:future|\d{4}|this\s+world|a\s+world)|"
-    r"\d+\s+years?\s+(?:after|later)|"
-    r"every\s+time\b|"
-    r"(?:a\s+)?(?:world|prison|town|island|city|planet|school|hotel|village)\s+where\b)",
-    re.IGNORECASE,
-)
+_HOW_TO_OPENER_RE = re.compile(r"^(?:how\s+(?:to|i)\b|the\s+(?:best|fastest|easiest)\s+way\s+to\b)", re.IGNORECASE)
+_LISTICLE_OPENER_RE = re.compile(r"^(?:\d+\b|top\s+\d+\b|\d+\s+(?:ways|things|tips|mistakes|reasons|signs|tools|habits|rules)\b)", re.IGNORECASE)
+_QUESTION_OPENER_RE = re.compile(r"^(?:why|what|who|when|where|which|can|is|are|do|does|did|should|will|would|could)\b", re.IGNORECASE)
+_FIRST_PERSON_OPENER_RE = re.compile(r"^(?:i|my|we|our)\b", re.IGNORECASE)
+_IMPERATIVE_WARNING_OPENER_RE = re.compile(r"^(?:stop|don't|do not|never|avoid|watch out|quit)\b", re.IGNORECASE)
 
-_ANONYMOUS_PROTAGONIST_RE = re.compile(
-    r"^(?:(?:a|an|the|two|three|four|five|young|old|poor|rich|blind|deaf|alone)\s+)?"
-    r"(?:man|woman|girl|boy|teen|teens|kid|kids|child|children|couple|sisters|brothers|"
-    r"family|mother|mom|father|dad|husband|wife|he|she|they)\b",
-    re.IGNORECASE,
-)
-
-_THREAT_PHENOMENON_RE = re.compile(
-    r"^(?:(?:a|an|the)\s+)?"
-    r"(?:deadly|mysterious|prehistoric|giant|ancient|cursed|evil|alien|aliens|zombie|"
-    r"zombies|vampire|vampires|monster|monsters|virus|parasite|creature|creatures|"
-    r"rain|fog|earthquake|nuclear|super\s+soldiers)\b",
-    re.IGNORECASE,
-)
-
-_ROLE_GROUP_RE = re.compile(
-    r"^(?:(?:a|an|the|us|retired|underpaid|corrupt|evil|twisted|genius|famous|trapped|"
-    r"desperate|wealthy|rich|toxic|rogue|secret|bunch\s+of)\s+)*"
-    r"(?:soldier|soldiers|pilot|pilots|astronaut|astronauts|scientist|scientists|"
-    r"doctor|doctors|hitman|assassin|criminal|criminals|thief|prisoner|prisoners|"
-    r"inmate|inmates|worker|workers|police|cop|cops|government|cia|nasa|king|queen|"
-    r"vikings|hunter|hunters|miner|miners|maid|driver|bus\s+driver|influencer|"
-    r"influencers|tourist|tourists|survivor|survivors|human|humans|people|millions|"
-    r"billionaire|billionaires|dictator|president|teacher|student|students|"
-    r"guard|guards|crew|team|army|cult|clan)\b",
-    re.IGNORECASE,
-)
-
-_WORLD_RULE_BODY_RE = re.compile(
-    r"\b(?:in\s+future|in\s+\d{4}|in\s+this\s+world|world\s+where|prison\s+where|"
-    r"every\s+time|years?\s+after)\b",
-    re.IGNORECASE,
-)
-
-_IRONY_BODY_RE = re.compile(
-    r"\b(?:unaware|not knowing|unknowingly|without knowing|thinking\s+it'?s|"
-    r"secretly|hiding\s+as|is\s+actually|faking)\b",
-    re.IGNORECASE,
-)
+_COMPARISON_RE = re.compile(r"\b(?:vs\.?|versus|compared(?:\s+to)?)\b", re.IGNORECASE)
+_WARNING_MISTAKE_RE = re.compile(r"\b(?:mistake|mistakes|stop|never|don't|do not|wrong|avoid|ruining|killing|trap)\b", re.IGNORECASE)
+_TWIST_CONTRAST_RE = re.compile(r"\b(?:but|only to|actually|secret|truth|nobody|until|surprisingly)\b", re.IGNORECASE)
+_CHALLENGE_EXPERIMENT_RE = re.compile(r"\b(?:i tried|i tested|i built|i spent|i used|i quit|for \d+ (?:days?|hours?|weeks?|months?|years?))\b", re.IGNORECASE)
+_LISTICLE_BODY_RE = re.compile(r"\b(?:top \d+|\d+\s+(?:ways|things|tips|mistakes|reasons|signs|tools|habits|rules|steps|facts|secrets))\b", re.IGNORECASE)
 
 
 def normalize_title(title: str) -> str:
@@ -230,30 +183,37 @@ def _extract_all_caps_words(normalized: str) -> list[str]:
 
 
 def _classify_opener(normalized: str) -> str:
-    """Classify the opening subject/frame of a title."""
-    if _TIME_WORLD_OPENER_RE.match(normalized):
-        return "time_or_world_setting"
-    if _ANONYMOUS_PROTAGONIST_RE.match(normalized):
-        return "anonymous_protagonist"
-    if _THREAT_PHENOMENON_RE.match(normalized):
-        return "threat_or_phenomenon"
-    if _ROLE_GROUP_RE.match(normalized):
-        return "role_or_group"
+    """Classify the opening hook style of a YouTube title."""
+    if _HOW_TO_OPENER_RE.match(normalized):
+        return "how_to"
+    if _LISTICLE_OPENER_RE.match(normalized):
+        return "listicle_number"
+    if _QUESTION_OPENER_RE.match(normalized):
+        return "question"
+    if _IMPERATIVE_WARNING_OPENER_RE.match(normalized):
+        return "imperative_warning"
+    if _FIRST_PERSON_OPENER_RE.match(normalized):
+        return "first_person"
     return "other"
 
 
 def _classify_archetype(normalized: str, opener_type: str, connectors: list[str]) -> str:
-    """Assign the primary structural archetype of a Movie Recaps-style title."""
-    conn_set = set(connectors)
-    if opener_type == "time_or_world_setting" or _WORLD_RULE_BODY_RE.search(normalized):
-        return "world_rule_dystopia"
-    if "unaware_or_not_knowing" in conn_set or _IRONY_BODY_RE.search(normalized):
-        return "dramatic_irony_trap"
-    if "but" in conn_set or "only_to" in conn_set:
-        return "premise_twist_but_only_to"
-    if conn_set & {"so", "causing", "after", "when", "until"}:
-        return "escalating_consequence"
-    return "high_concept_hook"
+    """Assign the primary structural archetype of a YouTube title."""
+    if _COMPARISON_RE.search(normalized):
+        return "comparison_vs"
+    if opener_type == "listicle_number" or _LISTICLE_BODY_RE.search(normalized):
+        return "listicle_or_ranked"
+    if opener_type == "how_to":
+        return "how_to_guide"
+    if _CHALLENGE_EXPERIMENT_RE.search(normalized):
+        return "challenge_or_experiment"
+    if opener_type == "imperative_warning" or _WARNING_MISTAKE_RE.search(normalized):
+        return "warning_or_mistake"
+    if opener_type == "question" or normalized.endswith("?"):
+        return "question_curiosity"
+    if _TWIST_CONTRAST_RE.search(normalized) or "but" in connectors:
+        return "twist_or_contrast"
+    return "direct_statement"
 
 
 def _compute_title_case_ratio(normalized: str) -> float:

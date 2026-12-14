@@ -267,9 +267,9 @@ def analytics_day(published: str) -> str:
 
     Analytics days run on Pacific Time (UTC-8, or UTC-7 in summer), so a video published before
     08:00 UTC starts its data on the previous UTC date. Querying from the UTC date drops that first
-    day: for a Short whose only reported day so far is its first, the curve comes back empty
-    (John Carter, published 01:41 UTC, 2026-12-08 pull). UTC-8 is used all year; in summer that can
-    ask for one day before the upload, which holds no data and does no harm.
+    day: for a Short whose only reported day so far is its first, the curve comes back empty.
+    UTC-8 is used all year; in summer that can ask for one day before the upload, which holds no
+    data and does no harm.
     """
     dt = datetime.fromisoformat(published.replace("Z", "+00:00"))
     return (dt - timedelta(hours=8)).date().isoformat()
