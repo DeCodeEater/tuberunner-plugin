@@ -33,7 +33,8 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 | `tuberunner analyze <video> --out-dir <dir>` | Local reference-video analyzer (shot rhythm, LUFS loudness, contact sheet) |
 | `tuberunner research titles\|thumbnails\|metadata\|scripts\|videos\|audio-bgm\|gemini-watch` | Competitor channel research tools |
 | `tuberunner analytics auth\|reach-job\|pull\|link\|postmortem\|mcp` | Read-only YouTube Analytics, retention post-mortems, and stdio MCP server |
-| `tuberunner edit chatcut-check\|check\|tts\|probe\|frames\|shots\|render` | Timeline duplicate/copyright checks, TTS, probing, contact sheets, and ffmpeg render |
+| `tuberunner edit chatcut-check\|check\|tts\|probe\|frames\|shots\|render\|split-movie` | Timeline duplicate/copyright checks, TTS, probing, contact sheets, ffmpeg render, and movie splitting |
+| `tuberunner split-movie <video>` | Split a movie into N dialogue-free parts (default 10) with time-shifted `.srt` subtitles |
 | `tuberunner watch join <project>` | Join `footage-watcher` part beat logs into `WATCH.md` and `cuts.csv` |
 | `tuberunner subtitles search\|download` | Search and download `.srt` subtitles from OpenSubtitles |
 
@@ -58,7 +59,7 @@ uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format short
 - `plugin.json` — Antigravity plugin manifest
 - `mcp_config.json` — Bundled `tuberunner-youtube-analytics` read-only stdio MCP server (`tuberunner-analytics-mcp`)
 - `rules/AGENTS.md` — Always-on workspace, copyright/originality, and media-proxy rules
-- `skills/` — `channel-onboarding`, `channel-research`, `reference-video-analysis`, `channel-analytics`, `video-production`
+- `skills/` — `channel-onboarding`, `channel-research`, `reference-video-analysis`, `channel-analytics`, `video-production`, `movie-splitter`
 - `agents/` — `footage-watcher`, `video-editor`, `script-reviewer`
 - `src/tuberunner/` — Installable Python package and `tuberunner` CLI
 - `extras/after-effects/` — Optional generic wipe-captions JSX template
