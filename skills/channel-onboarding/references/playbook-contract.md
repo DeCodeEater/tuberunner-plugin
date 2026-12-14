@@ -1,11 +1,12 @@
 # Playbook Pack Contract
 
-TubeRunner separates **workflow tools** (this core plugin) from **niche playbooks** (data and craft benchmarks). This lets a channel owner start with a blank playbook or install a pre-built add-on playbook plugin sold separately.
+TubeRunner separates **workflow tools** (this core plugin) from **niche playbooks and niche extension plugins** (data, craft benchmarks, and niche-specific tools). This lets a channel owner start with a blank playbook or install a pre-built add-on plugin sold or distributed separately.
 
 ## Where a Playbook Can Live
 
 1. **Inside a channel workspace:** `playbooks/<slug>/` (created by `tuberunner init`).
-2. **As a standalone Antigravity add-on plugin:** `tuberunner-playbook-<slug>` (created by `tuberunner playbook-pack init`).
+2. **As a standalone Antigravity add-on playbook pack:** `tuberunner-playbook-<slug>` (created by `tuberunner playbook-pack init`).
+3. **Inside a full Niche Extension Plugin:** e.g. `tuberunner-movie-recaps`, which bundles a niche playbook together with niche-scoped rules (`rules/AGENTS.md`), niche skills, niche agents, and a standalone CLI (`recap`).
 
 When both exist, `channel.yaml`'s `playbook: <slug>` points to the active slug.
 
@@ -51,4 +52,4 @@ To scaffold a clean, standalone Antigravity plugin for any niche:
 uv run tuberunner playbook-pack init --niche "<niche>" --format <shorts|long-form|both> --out ../tuberunner-playbook-<slug>
 ```
 
-Populate `skills/<slug>/references/*.md` using `channel-research` findings (with `[measured]` and `[observed]` tags and no plot/channel-private leaks), then distribute the generated plugin directory.
+Populate `skills/<slug>/references/*.md` using `channel-research` findings (with `[measured]` and `[observed]` tags and no source-specific or channel-private leaks), then distribute the generated plugin directory.

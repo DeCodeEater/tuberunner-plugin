@@ -1,7 +1,7 @@
 # Method: Audio & BGM
 
 **Feeds:** the playbook's `references/audio-bgm.md`.
-**Tools:** `fetch_competitor_videos.py` (downloads, plus loudness via `analyze_reference.py`), then `analyze_audio_bgm.py` (music bed).
+**Tools:** `uv run tuberunner research videos` (downloads, plus loudness via `uv run tuberunner analyze`), then `uv run tuberunner research audio-bgm` (music bed).
 
 ## 1. Run
 
@@ -13,7 +13,7 @@ uv run tuberunner research videos <channel_url> --content-type videos --top-n 5 
 uv run tuberunner research audio-bgm research/videos/<slug>
 ```
 
-Step 2 writes `analysis/<video_id>/audio_bgm.json` and `audio_bgm.png` (MID = white, SIDE = orange, 1 s resolution) per video, plus `audio_bgm_summary.md` with a per-video table and medians. Single file: `analyze_audio_bgm.py <video.mp4> --out result.json`.
+Step 2 writes `analysis/<video_id>/audio_bgm.json` and `audio_bgm.png` (MID = white, SIDE = orange, 1 s resolution) per video, plus `audio_bgm_summary.md` with a per-video table and medians. Single file: `uv run tuberunner research audio-bgm <video.mp4> --out result.json`.
 
 ## 2. How the BGM analyzer works
 
@@ -37,7 +37,7 @@ Narration is mixed dead-centre, so it lives in **MID** `(L+R)/2` and cancels out
 - **Music bed:** `bed_under_voice_db`, ducking, number of segments (one loop vs track changes), where music drops out, tempo if confident. Add character by ear (genre, percussive or not) and label it [observed].
 - **Same loop reused?** Identical tempo and bed level across many videos suggests one loop. Label it [inferred].
 - **SFX:** whooshes or hits on cuts (listen to 3–4 videos, and look at spikes on the SIDE curve that line up with cuts), risers, stings.
-- **Original source audio:** whether film dialogue is heard, how often, and for how long (transcripts with `>>` markers help).
+- **Original source audio:** whether source/clip dialogue or sound effects are heard, how often, and for how long (transcripts with `>>` markers help).
 
 ## 4. Writing it up
 

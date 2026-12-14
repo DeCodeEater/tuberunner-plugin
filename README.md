@@ -33,9 +33,7 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 | `tuberunner analyze <video> --out-dir <dir>` | Local reference-video analyzer (shot rhythm, LUFS loudness, contact sheet) |
 | `tuberunner research titles\|thumbnails\|metadata\|scripts\|videos\|audio-bgm\|gemini-watch` | Competitor channel research tools |
 | `tuberunner analytics auth\|reach-job\|pull\|link\|postmortem\|mcp` | Read-only YouTube Analytics, retention post-mortems, and stdio MCP server |
-| `tuberunner edit chatcut-check\|check\|tts\|probe\|frames\|shots\|render` | Timeline duplicate/copyright checks, TTS, probing, contact sheets, and ffmpeg render |
-| `tuberunner watch join <project>` | Join `footage-watcher` part beat logs into `WATCH.md` and `cuts.csv` |
-| `tuberunner subtitles search\|download` | Search and download `.srt` subtitles from OpenSubtitles |
+| `tuberunner edit check\|tts\|probe\|frames\|render` | Physical media QC, TTS synthesis, probing, contact sheets, and ffmpeg render |
 
 ## Blank Playbooks and Add-On Playbook Packs
 
@@ -47,7 +45,7 @@ To package a niche playbook as a standalone sellable Antigravity add-on plugin:
 uv run tuberunner playbook-pack init --niche "tech-reviews" --format shorts --out ../tuberunner-playbook-tech-reviews-shorts
 ```
 
-Buyers using a pre-built add-on playbook plugin can initialize their workspace with `--no-playbook`:
+Buyers using a pre-built add-on playbook pack or niche extension plugin (such as `tuberunner-movie-recaps` for movie recap channels) can initialize their workspace with `--no-playbook`:
 
 ```bash
 uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts --no-playbook
@@ -59,6 +57,6 @@ uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format short
 - `mcp_config.json` — Bundled `tuberunner-youtube-analytics` read-only stdio MCP server (`tuberunner-analytics-mcp`)
 - `rules/AGENTS.md` — Always-on workspace, copyright/originality, and media-proxy rules
 - `skills/` — `channel-onboarding`, `channel-research`, `reference-video-analysis`, `channel-analytics`, `video-production`
-- `agents/` — `footage-watcher`, `video-editor`, `script-reviewer`
+- `agents/` — `video-editor`, `script-reviewer`
 - `src/tuberunner/` — Installable Python package and `tuberunner` CLI
 - `extras/after-effects/` — Optional generic wipe-captions JSX template

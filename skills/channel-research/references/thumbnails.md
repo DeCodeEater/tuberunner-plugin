@@ -1,7 +1,7 @@
 # Method: Thumbnails
 
 **Feeds:** the playbook's `references/thumbnails.md`.
-**Tools:** `tools/research/fetch_competitor_thumbnails.py` (top N by views, numbered contact sheets) or `fetch_competitor_videos.py --with-thumbnails` (the thumbnails of exactly the videos you analyzed, so you can match each one to its frame).
+**Tools:** `uv run tuberunner research thumbnails` (top N by views, numbered contact sheets) or `uv run tuberunner research videos --with-thumbnails` (the thumbnails of exactly the videos you analyzed, so you can match each one to its frame).
 
 ## 1. Run
 
@@ -20,7 +20,7 @@ Outputs: ranked full-resolution JPGs, `manifest.json`, `index.txt`, and numbered
 - **Designed or raw?** Is it a frame from the video (match it to the video by eye or by mean absolute difference against sampled frames; note where in the video it comes from) or a made/AI image?
 - **Text:** present or not, word count, font, size, colour, stroke, position. Diegetic text vs overlaid text.
 - **Subject:** how many people, scale (face close-up / chest-up / full body), expression, gaze (at camera or away), cutout treatment (strokes, glows).
-- **Composition:** archetype (character vs threat, aerial spectacle, standoff), thirds placement, eye path (1st, 2nd, 3rd), safe zones (bottom-right timestamp).
+- **Composition:** archetype (subject vs contrast, before/after, focal close-up, split screen), thirds placement, eye path (1st, 2nd, 3rd), safe zones (bottom-right timestamp).
 - **Colour and exposure:** mean luma, contrast (P5/P95), base palette and accent hex values with their pixel share, warm vs cool.
 - **Graphics:** arrows, circles, emoji, borders, logos, badges, split screens.
 - **Pairing:** what the thumbnail shows that the title doesn't say.
@@ -28,4 +28,4 @@ Outputs: ranked full-resolution JPGs, `manifest.json`, `index.txt`, and numbered
 
 ## 3. Writing it up
 
-Give the non-negotiables (what 10/10 do), the composition archetypes, colour targets with hex values, production paths (real frame / enhanced / AI concept that depicts something true to the film), a deliverable format, and a checklist. Never copy, trace, or re-upload a competitor thumbnail.
+Give the non-negotiables (what 10/10 do), the composition archetypes, colour targets with hex values, production paths (real frame / enhanced / custom or AI concept), a deliverable format, and a checklist. Never copy, trace, or re-upload a competitor thumbnail.

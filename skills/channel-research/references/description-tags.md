@@ -1,7 +1,7 @@
 # Method: Description & Tags
 
 **Feeds:** the playbook's `references/description-tags.md`.
-**Tool:** `tools/research/fetch_competitor_metadata.py`. It uses the same top/recent selection as the video fetcher but reads metadata only (no download), so 50+ videos are cheap.
+**Tool:** `uv run tuberunner research metadata`. It uses the same top/recent selection as the video fetcher but reads metadata only (no download), so 50+ videos are cheap.
 
 ## 1. Run
 
@@ -19,7 +19,7 @@ Per-video metadata is cached in `.cache/metadata/`; pass `--refresh-metadata` to
 
 ## 2. What to measure (checklist)
 
-- **Structure:** how many lines, what the first line does (premise? film name? hook?), and what follows (links, credits, disclaimers, hashtags).
+- **Structure:** how many lines, what the first line does (hook? premise? topic?), and what follows (links, credits, disclaimers, hashtags).
 - **Template text:** lines reused in at least half the videos. That's the channel's footer.
 - **Links:** where they point (second channel, socials, Patreon, merch, sponsors).
 - **Hashtags:** count, which ones, and where (description vs title). YouTube shows the first three above the title.
@@ -29,4 +29,4 @@ Per-video metadata is cached in `.cache/metadata/`; pass `--refresh-metadata` to
 
 ## 3. Writing it up
 
-Give a short description template (with a labelled competitor example), rules for links, hashtags, tags and chapters, and anything the copyright rulebook requires there (e.g., no piracy keywords, G1.8).
+Give a short description template (with a labelled competitor example), rules for links, hashtags, tags and chapters, and any brand or compliance requirements.

@@ -169,7 +169,7 @@ Populate each area below using the `channel-research` skill, or install a pre-bu
 ## Rules
 
 - Tag every claim as `[measured]`, `[observed]`, or `[inferred]`.
-- Keep plot-specific or channel-private details out of the playbook; put channel choices in `brand/brand.md`.
+- Keep source-specific or channel-private details out of the playbook; put channel choices in `brand/brand.md`.
 """
     skill_path = target_dir / "SKILL.md"
     skill_path.write_text(skill_md, encoding="utf-8")
