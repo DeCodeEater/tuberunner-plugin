@@ -9,7 +9,7 @@ description: Production and editing toolbox for YouTube videos. Covers physical 
 
 ## CLI Tools
 
-All tools run from your workspace root via `uv run tuberunner ...` (requires `ffmpeg` / `ffprobe` on `PATH`):
+All tools run from your workspace root via `tuberunner ...` (requires `ffmpeg` / `ffprobe` on `PATH`):
 
 | Command | Purpose |
 |---|---|

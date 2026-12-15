@@ -20,7 +20,7 @@ This skill analyzes a **finished reference video** on demand: first run local to
 1. **Run local measurement and contact-sheet extraction**:
 
 ```bash
-uv run tuberunner analyze <reference_video> --out-dir <out_dir> [--grid 4x4]
+tuberunner analyze <reference_video> --out-dir <out_dir> [--grid 4x4]
 ```
 
 This generates:

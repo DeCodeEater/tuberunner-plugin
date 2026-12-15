@@ -15,6 +15,9 @@ import re
 import subprocess
 from pathlib import Path
 
+from tuberunner.editing._common import run_ffmpeg_decode
+from tuberunner.editing.frames import build_contact_sheet
+
 __all__ = [
     "analyze_reference",
     "detect_cuts",
@@ -251,31 +254,17 @@ def render_contact_sheet(
     rows: int = 4,
     cell_width: int = 320,
 ) -> dict:
-    """Render an evenly sampled CxR contact sheet JPG and return its tile timestamps."""
-    count = max(1, cols * rows)
+    """Render an evenly sampled CxR contact sheet JPG via fast input-seeking and return its tile timestamps."""
     out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    step = duration / count if duration > 0 else 1.0
-    times = [round(min(max(0.0, (i + 0.5) * step), max(0.0, duration - 0.05)), 2) for i in range(count)]
-    vf = f"fps={count / max(duration, 0.5):.6f},scale={cell_width}:-2,tile={cols}x{rows}"
-    result = _run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-i",
-            str(video),
-            "-vf",
-            vf,
-            "-frames:v",
-            "1",
-            str(out),
-        ]
+    meta = build_contact_sheet(
+        video,
+        cols,
+        rows,
+        out,
+        width=cell_width,
+        labels=False,
     )
-    if result.returncode != 0 or not out.is_file():
-        raise RuntimeError(f"Contact sheet render failed: {result.stderr.strip()[-400:]}")
+    times = [round(float(t["t_s"]), 2) for t in meta["tiles"]]
     return {"path": str(out), "grid": f"{cols}x{rows}", "tile_times_s": times}
 
 
@@ -304,8 +293,6 @@ def analyze_reference(
         raise ValueError(f"Expected {SCORE_FLOOR * ISOLATION_RATIO:g} <= soft <= hard")
     source = probe_video(video)
     cmd = [
-        "ffmpeg",
-        "-hide_banner",
         "-nostats",
         "-i",
         str(video),
@@ -316,7 +303,7 @@ def analyze_reference(
     ]
     if source["has_audio"]:
         cmd += ["-map", "0:a:0", "-af", "ebur128=peak=true:framelog=info,silencedetect=noise=-42dB:d=0.4"]
-    result = _run(cmd + ["-f", "null", "-"])
+    result = run_ffmpeg_decode(cmd + ["-f", "null", "-"])
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg analysis failed: {result.stderr.strip()[-600:]}")
 

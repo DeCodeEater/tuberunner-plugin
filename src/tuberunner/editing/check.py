@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from tuberunner.editing._audio import measure_loudness
-from tuberunner.editing._common import has_tool, load_json, parse_fps, probe_media, run_cmd, save_json, timeline_video_spans
+from tuberunner.editing._common import has_tool, load_json, parse_fps, probe_media, run_cmd, run_ffmpeg_decode, save_json, timeline_video_spans
 
 __all__ = ["check_media", "main"]
 
@@ -43,7 +43,7 @@ def _decode_check(media: Path) -> dict[str, Any]:
 def _scan_visual(media: Path) -> tuple[list[dict[str, float]], list[dict[str, float]]]:
     if not has_tool("ffmpeg"):
         return [], []
-    res = run_cmd(["ffmpeg", "-hide_banner", "-an", "-i", str(media), "-vf", "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2.0", "-f", "null", "-"], timeout=300)
+    res = run_ffmpeg_decode(["-an", "-i", str(media), "-vf", "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2.0", "-f", "null", "-"], timeout=300)
     err = res.stderr or ""
     blacks = [{"start": round(float(m.group(1)), 3), "end": round(float(m.group(2)), 3), "duration": round(float(m.group(3)), 3)} for m in _BLACK_RE.finditer(err)]
     freezes, f_start = [], None

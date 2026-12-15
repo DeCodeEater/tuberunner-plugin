@@ -284,3 +284,16 @@ def test_mcp_mocked_tools_and_channel_resolution(tmp_path: Path, monkeypatch) ->
     out = json.loads(mcp_server.get_video_demographics(start_date="2026-11-01", end_date="2026-11-28"))
     assert out["channel_slug"] == "my-chan"
     assert out["demographics"] == [{"ageGroup": "age18-24", "gender": "female", "viewerPercentage": 40.0}]
+
+
+def test_mcp_resolve_channel_from_workspace_dir(tmp_path: Path, monkeypatch) -> None:
+    from tuberunner.analytics import mcp_server
+
+    ws = tmp_path / "ws"
+    init_workspace(ws, name="Workspace Alpha", niche="tech", fmt="shorts")
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.chdir(other)
+    monkeypatch.delenv("TUBERUNNER_CHANNEL", raising=False)
+
+    assert mcp_server._resolve_channel(workspace_dir=str(ws)) == "workspace-alpha"

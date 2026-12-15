@@ -18,12 +18,14 @@ __all__ = [
     "filter_script_args",
     "frame_count",
     "has_tool",
+    "hwaccel_input_args",
     "load_json",
     "output_color_tags",
     "parse_fps",
     "probe_media",
     "resolve_source",
     "run_cmd",
+    "run_ffmpeg_decode",
     "sanitize_api_error",
     "save_json",
     "timeline_video_spans",
@@ -60,6 +62,33 @@ def run_cmd(cmd: Sequence[str], *, timeout: float | None = None, check: bool = F
         detail = (result.stderr or result.stdout or "").strip()[:500]
         raise RuntimeError(f"Command failed ({result.returncode}): {cmd[0]}: {detail}")
     return result
+
+
+def hwaccel_input_args() -> list[str]:
+    """Return ffmpeg input hardware-acceleration flags, unless disabled via env."""
+    if os.environ.get("TUBERUNNER_NO_HWACCEL") == "1":
+        return []
+    if os.name == "nt":
+        return ["-hwaccel", "d3d11va"]
+    return ["-hwaccel", "auto"]
+
+
+def run_ffmpeg_decode(
+    args_after_hwaccel: Sequence[str | Path],
+    *,
+    timeout: float | None = None,
+    check: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """Run ffmpeg decode with hardware acceleration, retrying once in software on failure."""
+    tail = [str(p) for p in args_after_hwaccel]
+    hw_args = hwaccel_input_args()
+    res = run_cmd(["ffmpeg", "-hide_banner", *hw_args, *tail], timeout=timeout)
+    if res.returncode != 0 and hw_args:
+        res = run_cmd(["ffmpeg", "-hide_banner", *tail], timeout=timeout)
+    if check and res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()[:500]
+        raise RuntimeError(f"Command failed ({res.returncode}): ffmpeg: {detail}")
+    return res
 
 
 def load_json(path: str | Path) -> Any:

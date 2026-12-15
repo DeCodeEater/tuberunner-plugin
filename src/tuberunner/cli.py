@@ -15,6 +15,7 @@ from tuberunner.config import (
     init_workspace,
     load_config,
     resolve_playbook_path,
+    resolve_playbook_slug,
 )
 
 
@@ -33,7 +34,10 @@ def _cmd_init(args: argparse.Namespace) -> int:
     print(f"Initialized TubeRunner workspace in {workspace.resolve()}")
     print(f"  config:   {created['config']}")
     print(f"  brand:    {created['brand']}")
-    if "playbook" in created:
+    if "playbook_long_form" in created:
+        print(f"  playbook (shorts):    {created['playbook_shorts']}")
+        print(f"  playbook (long-form): {created['playbook_long_form']}")
+    elif "playbook" in created:
         print(f"  playbook: {created['playbook']}")
     else:
         print("  playbook: skipped local template (--no-playbook)")
@@ -48,17 +52,34 @@ def _cmd_status(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    pb_path, pb_source = resolve_playbook_path(cfg, workspace)
     brand_ok = (workspace / "brand" / "brand.md").is_file()
 
     print(f"Channel:  {cfg.name} ({cfg.slug})")
     print(f"Niche:    {cfg.niche} | Format: {cfg.format} | Editor: {cfg.editor}")
     print(f"Language: {cfg.language}")
     print(f"Brand:    {'present' if brand_ok else 'missing (brand/brand.md)'}")
-    if pb_path is not None:
-        print(f"Playbook: {cfg.playbook} ({pb_source}: {pb_path})")
+
+    if args.format:
+        slug = resolve_playbook_slug(cfg, fmt=args.format)
+        pb_path, pb_source = resolve_playbook_path(cfg, workspace, fmt=args.format)
+        if pb_path is not None:
+            print(f"Playbook ({args.format}): {slug} ({pb_source}: {pb_path})")
+        else:
+            print(f"Playbook ({args.format}): {slug} (not in workspace; expects installed add-on plugin)")
+    elif cfg.playbooks or cfg.format == "both":
+        for fmt_key in ("shorts", "long-form"):
+            slug = resolve_playbook_slug(cfg, fmt=fmt_key)
+            pb_path, pb_source = resolve_playbook_path(cfg, workspace, fmt=fmt_key)
+            if pb_path is not None:
+                print(f"Playbook ({fmt_key}): {slug} ({pb_source}: {pb_path})")
+            else:
+                print(f"Playbook ({fmt_key}): {slug} (not in workspace; expects installed add-on plugin)")
     else:
-        print(f"Playbook: {cfg.playbook} (not in workspace; expects installed add-on plugin)")
+        pb_path, pb_source = resolve_playbook_path(cfg, workspace)
+        if pb_path is not None:
+            print(f"Playbook: {cfg.playbook} ({pb_source}: {pb_path})")
+        else:
+            print(f"Playbook: {cfg.playbook} (not in workspace; expects installed add-on plugin)")
     return 0
 
 
@@ -201,6 +222,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dir",
         default=".",
         help="Target workspace directory (default: current directory)",
+    )
+    p_status.add_argument(
+        "--format",
+        choices=("shorts", "long-form"),
+        default=None,
+        help="Inspect playbook for a specific video format",
     )
     p_status.set_defaults(func=_cmd_status)
 
