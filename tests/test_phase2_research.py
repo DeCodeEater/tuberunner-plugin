@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -170,3 +171,33 @@ def test_cli_help_for_phase2_commands(args: list[str]) -> None:
         check=False,
     )
     assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg required")
+def test_reference_contact_sheet_uses_fast_input_seek(tmp_path: Path) -> None:
+    video = tmp_path / "sample.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=24:duration=3",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(video),
+        ],
+        check=True,
+    )
+    out = tmp_path / "sheet.jpg"
+    res = reference.render_contact_sheet(video, out, duration=3.0, cols=2, rows=2, cell_width=160)
+    assert out.is_file()
+    assert res["grid"] == "2x2"
+    assert len(res["tile_times_s"]) == 4

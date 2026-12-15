@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tuberunner.editing import check
+from tuberunner.editing import _common, check
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,3 +71,27 @@ def test_removed_movie_recap_commands_fail(args: list[str]) -> None:
         check=False,
     )
     assert res.returncode != 0
+
+
+def test_hwaccel_input_args_and_decode_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TUBERUNNER_NO_HWACCEL", raising=False)
+    args = _common.hwaccel_input_args()
+    assert args in (["-hwaccel", "d3d11va"], ["-hwaccel", "auto"])
+
+    monkeypatch.setenv("TUBERUNNER_NO_HWACCEL", "1")
+    assert _common.hwaccel_input_args() == []
+    monkeypatch.delenv("TUBERUNNER_NO_HWACCEL", raising=False)
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, **_kwargs):
+        calls.append(list(cmd))
+        rc = 1 if "-hwaccel" in cmd else 0
+        return subprocess.CompletedProcess(cmd, rc, stdout="", stderr="hwaccel failed" if rc else "")
+
+    monkeypatch.setattr(_common, "run_cmd", fake_run)
+    res = _common.run_ffmpeg_decode(["-version"], check=True)
+    assert res.returncode == 0
+    assert len(calls) == 2
+    assert "-hwaccel" in calls[0]
+    assert "-hwaccel" not in calls[1]

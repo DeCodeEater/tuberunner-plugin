@@ -20,9 +20,16 @@ def _json_text(data: Any) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False)
 
 
-def _resolve_channel(channel: str | None = None) -> str:
+def _resolve_channel(
+    channel: str | None = None,
+    workspace_dir: str | None = None,
+) -> str:
     if channel:
         return channel
+    if workspace_dir:
+        ws = youtube._find_workspace_root(Path(workspace_dir))
+        if ws is not None:
+            return load_config(ws).slug
     env_ch = os.environ.get("TUBERUNNER_CHANNEL")
     if env_ch:
         return env_ch
@@ -35,16 +42,19 @@ def _resolve_channel(channel: str | None = None) -> str:
     if not channels:
         raise ValueError(
             "No authenticated YouTube channels found. "
-            "Run `uv run tuberunner analytics auth --channel <slug>` first."
+            "Run `tuberunner analytics auth --channel <slug>` first."
         )
     raise ValueError(
         f"Multiple authenticated channels found ({', '.join(channels)}). "
-        "Pass `channel` or set TUBERUNNER_CHANNEL."
+        "Pass `channel`, `workspace_dir`, or set TUBERUNNER_CHANNEL."
     )
 
 
-def _get_client(channel: str | None = None) -> tuple[str, youtube.GoogleClient]:
-    slug = _resolve_channel(channel)
+def _get_client(
+    channel: str | None = None,
+    workspace_dir: str | None = None,
+) -> tuple[str, youtube.GoogleClient]:
+    slug = _resolve_channel(channel, workspace_dir=workspace_dir)
     creds = youtube.load_credentials(slug, interactive=False)
     return slug, youtube.GoogleClient(creds)
 
@@ -65,7 +75,10 @@ def _run_tool(fn: Callable[[], Any]) -> str:
 
 
 @mcp.tool()
-def check_auth_status(channel: str | None = None) -> str:
+def check_auth_status(
+    channel: str | None = None,
+    workspace_dir: str | None = None,
+) -> str:
     """Check whether TubeRunner has valid read-only YouTube Analytics OAuth tokens."""
 
     def _op() -> dict[str, Any]:
@@ -76,9 +89,9 @@ def check_auth_status(channel: str | None = None) -> str:
                 "authenticated": False,
                 "config_dir": config_path,
                 "channels": [],
-                "message": "No authenticated channels. Run `uv run tuberunner analytics auth --channel <slug>`.",
+                "message": "No authenticated channels. Run `tuberunner analytics auth --channel <slug>`.",
             }
-        slug = _resolve_channel(channel)
+        slug = _resolve_channel(channel, workspace_dir=workspace_dir)
         creds = youtube.load_credentials(slug, interactive=False)
         info = youtube.fetch_channel(youtube.GoogleClient(creds))
         return {
@@ -93,22 +106,29 @@ def check_auth_status(channel: str | None = None) -> str:
 
 
 @mcp.tool()
-def get_channel_info(channel: str | None = None) -> str:
+def get_channel_info(
+    channel: str | None = None,
+    workspace_dir: str | None = None,
+) -> str:
     """Get basic channel metadata, subscriber count, and lifetime view count."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         return {"channel_slug": slug, "channel": youtube.fetch_channel(client)}
 
     return _run_tool(_op)
 
 
 @mcp.tool()
-def get_channel_videos(limit: int = 20, channel: str | None = None) -> str:
+def get_channel_videos(
+    limit: int = 20,
+    channel: str | None = None,
+    workspace_dir: str | None = None,
+) -> str:
     """List recent uploaded videos for the channel with duration and public statistics."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         info = youtube.fetch_channel(client)
         videos = youtube.fetch_videos(client, info["uploads"])
         capped = max(1, min(limit, 200))
@@ -127,11 +147,12 @@ def get_channel_overview(
     end_date: str | None = None,
     days: int = 28,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get channel overview and aggregate analytics metrics for a date range."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         res = youtube.fetch_channel_overview(client, start, end)
         res["channel_slug"] = slug
@@ -147,11 +168,12 @@ def get_comparison_metrics(
     period2_start: str,
     period2_end: str,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Compare channel analytics metrics between two date ranges (YYYY-MM-DD)."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         res = youtube.fetch_period_comparison(
             client, period1_start, period1_end, period2_start, period2_end
         )
@@ -168,11 +190,12 @@ def get_video_demographics(
     days: int = 28,
     video_id: str | None = None,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get viewer age and gender breakdown for the channel or a specific video."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         rows = youtube.fetch_demographics(client, start, end, video_id=video_id)
         return {
@@ -193,11 +216,12 @@ def get_geographic_distribution(
     video_id: str | None = None,
     limit: int = 25,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get top viewer countries by views and watch time for the channel or a video."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         rows = youtube.fetch_geography(
             client, start, end, video_id=video_id, limit=limit
@@ -219,11 +243,12 @@ def get_subscriber_analytics(
     days: int = 28,
     video_id: str | None = None,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get views and watch time split between subscribed and unsubscribed viewers."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         rows = youtube.fetch_subscriber_analytics(client, start, end, video_id=video_id)
         return {
@@ -243,11 +268,12 @@ def get_traffic_sources(
     end_date: str | None = None,
     days: int = 28,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get traffic source breakdown (e.g., Shorts feed, Browse, Search) for a video."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         vid = youtube.parse_video_id(video_id)
         start, end = _resolve_range(start_date, end_date, days)
         sources = youtube.fetch_traffic(client, vid, start, end)
@@ -269,11 +295,12 @@ def get_search_terms(
     video_id: str | None = None,
     limit: int = 25,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get top YouTube search terms driving views for the channel or a specific video."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         terms = youtube.fetch_search_terms(
             client, start, end, video_id=video_id, limit=limit
@@ -297,11 +324,12 @@ def get_audience_retention(
     days: int = 28,
     duration_seconds: float | None = None,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get retention curve and hook/drop-off/spike summary for a specific video."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         vid = youtube.parse_video_id(video_id)
         start, end = _resolve_range(start_date, end_date, days)
         dur = duration_seconds
@@ -340,11 +368,12 @@ def get_engagement_metrics(
     days: int = 28,
     video_id: str | None = None,
     channel: str | None = None,
+    workspace_dir: str | None = None,
 ) -> str:
     """Get likes, comments, shares, subscriber net gain, and engagement rates."""
 
     def _op() -> dict[str, Any]:
-        slug, client = _get_client(channel)
+        slug, client = _get_client(channel) if workspace_dir is None else _get_client(channel, workspace_dir)
         start, end = _resolve_range(start_date, end_date, days)
         res = youtube.fetch_engagement_metrics(client, start, end, video_id=video_id)
         res["channel_slug"] = slug

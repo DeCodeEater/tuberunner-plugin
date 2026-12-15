@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from tuberunner.editing._common import has_tool, probe_media, run_cmd, save_json
+from tuberunner.editing._common import has_tool, probe_media, run_cmd, run_ffmpeg_decode, save_json
 
 __all__ = ["detect_scenes", "detect_silences", "main", "probe_sources"]
 
@@ -28,8 +28,8 @@ def detect_scenes(video_path: str | Path, *, threshold: float = 0.08) -> list[fl
     median keeps fast motion from reading as cuts while catching low-contrast cuts a single global threshold misses."""
     if not has_tool("ffmpeg"):
         raise RuntimeError("ffmpeg not found on PATH")
-    res = run_cmd([
-        "ffmpeg", "-hide_banner", "-i", str(video_path), "-an",
+    res = run_ffmpeg_decode([
+        "-i", str(video_path), "-an",
         "-vf", r"crop=iw:ih*0.9:0:0,scale=96:54,select=gte(scene\,0),metadata=print:file=-", "-f", "null", "-",
     ], check=True)
     pts: list[float] = []

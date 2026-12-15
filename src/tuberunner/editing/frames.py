@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Sequence
 
-from tuberunner.editing._common import has_tool, parse_fps, probe_media, run_cmd, save_json
+from tuberunner.editing._common import has_tool, parse_fps, probe_media, run_cmd, run_ffmpeg_decode, save_json
 
 __all__ = ["build_contact_sheet", "build_shot_sheet", "extract_frames", "load_notes", "main", "shot_pieces"]
 
@@ -104,22 +104,22 @@ def _extract_single_frame(
             "fontsize=16:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=4"
         )
         vf = ",".join([*filters, dt])
-        res = run_cmd([
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        res = run_ffmpeg_decode([
+            "-y", "-loglevel", "error",
             "-ss", f"{max(0.0, t_s):.4f}", "-i", str(video),
             "-frames:v", "1", "-vf", vf, "-q:v", "3", str(out_img),
         ])
         if res.returncode == 0 and out_img.is_file() and out_img.stat().st_size > 0:
             return True
 
-    cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+    args = [
+        "-y", "-loglevel", "error",
         "-ss", f"{max(0.0, t_s):.4f}", "-i", str(video), "-frames:v", "1",
     ]
     if filters:
-        cmd.extend(["-vf", ",".join(filters)])
-    cmd.extend(["-q:v", "3", str(out_img)])
-    run_cmd(cmd, check=True)
+        args.extend(["-vf", ",".join(filters)])
+    args.extend(["-q:v", "3", str(out_img)])
+    run_ffmpeg_decode(args, check=True)
     return False
 
 

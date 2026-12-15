@@ -515,14 +515,24 @@ def render_timeline(
             if audio_only:
                 run_cmd(["ffmpeg", "-y", "-hide_banner", *inputs, *f_args, "-map", "[aout]", *range_args, *_NO_META, "-ar", "48000", "-ac", "2", str(out)], check=True)
                 return {"output": str(out), "audio_only": True, "duration_s": total_dur, "loudness_plan": ln_plan, "warnings": pre["warnings"]}
-            enc = ["-c:v", "libx264", "-preset", "ultrafast" if preview else "medium",
-                   "-crf", "28" if preview else "18", "-pix_fmt", "yuv420p", *color_tag_args(_BT709)]
             dur_args = [] if time_range else ["-t", f"{total_dur:.4f}"]
-            run_cmd([
-                "ffmpeg", "-y", "-hide_banner", *inputs, *f_args, "-map", cur_v, "-map", "[aout]", *range_args,
-                *enc, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", *_NO_META,
-                "-movflags", "+faststart", *dur_args, str(out),
-            ], check=True)
+            sw_enc = ["-c:v", "libx264", "-preset", "ultrafast" if preview else "medium",
+                      "-crf", "28" if preview else "18", "-pix_fmt", "yuv420p", *color_tag_args(_BT709)]
+            rendered = False
+            if preview and os.name == "nt" and os.environ.get("TUBERUNNER_NO_HWACCEL") != "1":
+                qsv_enc = ["-c:v", "h264_qsv", "-global_quality", "28", "-pix_fmt", "nv12", *color_tag_args(_BT709)]
+                qsv_res = run_cmd([
+                    "ffmpeg", "-y", "-hide_banner", *inputs, *f_args, "-map", cur_v, "-map", "[aout]", *range_args,
+                    *qsv_enc, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", *_NO_META,
+                    "-movflags", "+faststart", *dur_args, str(out),
+                ])
+                rendered = qsv_res.returncode == 0 and out.is_file() and out.stat().st_size > 0
+            if not rendered:
+                run_cmd([
+                    "ffmpeg", "-y", "-hide_banner", *inputs, *f_args, "-map", cur_v, "-map", "[aout]", *range_args,
+                    *sw_enc, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", *_NO_META,
+                    "-movflags", "+faststart", *dur_args, str(out),
+                ], check=True)
         finally:
             if f_script is not None:
                 f_script.unlink(missing_ok=True)
