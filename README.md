@@ -10,20 +10,30 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 
 ## Quickstart
 
-1. Install `tuberunner` globally in editable mode so every channel workspace can invoke `tuberunner` directly:
-   ```bash
-   uv sync
-   uv tool install --editable . --force
-   tuberunner --version
-   ```
-2. Initialize a new channel workspace:
-   ```bash
-   tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts
-   ```
-3. Check workspace status:
-   ```bash
-   tuberunner status
-   ```
+### 1. Install as an Antigravity Plugin + Global CLI
+
+Clone the repository directly into your Antigravity plugins directory (or clone it elsewhere and create a symlink / Windows junction at that path):
+
+- **macOS / Linux:** `~/.gemini/config/plugins/tuberunner`
+- **Windows:** `%USERPROFILE%\.gemini\config\plugins\tuberunner`
+
+Then install `tuberunner` and `tuberunner-analytics-mcp` globally in editable mode so every channel workspace and the bundled MCP server can run directly:
+
+```bash
+cd ~/.gemini/config/plugins/tuberunner
+uv sync
+uv tool install --editable . --force
+tuberunner --version
+```
+
+Enable **tuberunner** in Antigravity's **Plugins** panel (restart Antigravity if the newly added plugin directory is not listed yet).
+
+### 2. Initialize and Inspect a Channel Workspace
+
+```bash
+tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts
+tuberunner status
+```
 
 ## CLI Command Reference
 
