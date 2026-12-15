@@ -14,6 +14,7 @@ from tuberunner.config import (
     init_workspace,
     load_config,
     resolve_playbook_path,
+    resolve_playbook_slug,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -168,3 +169,52 @@ def test_cli_playbook_pack_init(tmp_path: Path) -> None:
     assert (skill_dir / "playbook.yaml").is_file()
     for area in PLAYBOOK_AREAS:
         assert (skill_dir / "references" / f"{area}.md").is_file()
+
+
+def test_init_workspace_both_formats_creates_dual_playbooks(tmp_path: Path) -> None:
+    created = init_workspace(
+        workspace=tmp_path,
+        name="Dual Cinema",
+        niche="Movie Recaps",
+        fmt="both",
+    )
+    assert created["playbook_shorts"].is_dir()
+    assert created["playbook_long_form"].is_dir()
+
+    cfg = load_config(tmp_path)
+    assert cfg.format == "both"
+    assert cfg.playbooks == {
+        "shorts": "movie-recaps-shorts",
+        "long-form": "movie-recaps-long-form",
+    }
+    assert resolve_playbook_slug(cfg, fmt="shorts") == "movie-recaps-shorts"
+    assert resolve_playbook_slug(cfg, fmt="long-form") == "movie-recaps-long-form"
+
+    pb_s, src_s = resolve_playbook_path(cfg, tmp_path, fmt="shorts")
+    pb_l, src_l = resolve_playbook_path(cfg, tmp_path, fmt="long-form")
+    assert pb_s == created["playbook_shorts"]
+    assert src_s == "workspace-playbook"
+    assert pb_l == created["playbook_long_form"]
+    assert src_l == "workspace-playbook"
+
+    assert cli.main(["status", "--dir", str(tmp_path), "--format", "long-form"]) == 0
+
+
+def test_resolve_playbook_path_installed_plugin(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    plugins = tmp_path / "plugins"
+    skill_dir = plugins / "tuberunner-movie-recaps" / "skills" / "movie-recaps-long-form"
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text("---\nname: movie-recaps-long-form\n---\n", encoding="utf-8")
+
+    init_workspace(
+        workspace=ws,
+        name="Recap Hub",
+        niche="movie-recaps",
+        fmt="both",
+        create_playbook=False,
+    )
+    cfg = load_config(ws)
+    pb_path, source = resolve_playbook_path(cfg, ws, fmt="long-form", plugins_dir=plugins)
+    assert pb_path == skill_dir
+    assert source == "installed-plugin:tuberunner-movie-recaps"

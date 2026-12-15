@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -57,10 +58,14 @@ class ChannelConfig:
     analytics_dir: str = "analytics"
     playbooks_dir: str = "playbooks"
     cache_dir: str = ".cache"
+    playbooks: dict[str, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize config to a plain dictionary."""
-        return asdict(self)
+        data = asdict(self)
+        if data.get("playbooks") is None:
+            data.pop("playbooks", None)
+        return data
 
 
 def load_config(workspace: Path | None = None) -> ChannelConfig:
@@ -76,19 +81,48 @@ def load_config(workspace: Path | None = None) -> ChannelConfig:
     if not isinstance(raw, dict):
         raise ValueError(f"Invalid {CONFIG_FILENAME}: expected a YAML mapping.")
 
-    required = ("name", "slug", "niche", "format", "playbook")
+    required = ("name", "slug", "niche", "format")
     missing = [key for key in required if not raw.get(key)]
     if missing:
         raise ValueError(
             f"Invalid {CONFIG_FILENAME}: missing required keys: {', '.join(missing)}"
         )
 
+    raw_playbooks = raw.get("playbooks")
+    playbooks_map: dict[str, str] | None = None
+    if raw_playbooks is not None:
+        if not isinstance(raw_playbooks, dict) or not raw_playbooks:
+            raise ValueError(
+                f"Invalid {CONFIG_FILENAME}: 'playbooks' must be a non-empty mapping."
+            )
+        invalid_keys = [k for k in raw_playbooks if str(k) not in ("shorts", "long-form")]
+        if invalid_keys:
+            raise ValueError(
+                f"Invalid {CONFIG_FILENAME}: unsupported playbooks key(s): {', '.join(map(str, invalid_keys))}"
+            )
+        playbooks_map = {str(k): str(v) for k, v in raw_playbooks.items() if v}
+        if not playbooks_map:
+            raise ValueError(
+                f"Invalid {CONFIG_FILENAME}: 'playbooks' must map formats to non-empty playbook slugs."
+            )
+
+    if not raw.get("playbook") and not playbooks_map:
+        raise ValueError(
+            f"Invalid {CONFIG_FILENAME}: missing required keys: playbook"
+        )
+
+    primary_playbook = (
+        str(raw["playbook"])
+        if raw.get("playbook")
+        else (playbooks_map.get(str(raw["format"])) or next(iter(playbooks_map.values())))
+    )
+
     return ChannelConfig(
         name=str(raw["name"]),
         slug=str(raw["slug"]),
         niche=str(raw["niche"]),
         format=str(raw["format"]),
-        playbook=str(raw["playbook"]),
+        playbook=primary_playbook,
         language=str(raw.get("language", "en")),
         editor=str(raw.get("editor", "chatcut")),
         research_dir=str(raw.get("research_dir", "research")),
@@ -96,21 +130,57 @@ def load_config(workspace: Path | None = None) -> ChannelConfig:
         analytics_dir=str(raw.get("analytics_dir", "analytics")),
         playbooks_dir=str(raw.get("playbooks_dir", "playbooks")),
         cache_dir=str(raw.get("cache_dir", ".cache")),
+        playbooks=playbooks_map,
     )
 
 
+def resolve_playbook_slug(config: ChannelConfig, fmt: str | None = None) -> str:
+    """Resolve the active playbook slug for the given or configured video format."""
+    target_fmt = fmt or config.format
+    if config.playbooks and target_fmt in config.playbooks:
+        return config.playbooks[target_fmt]
+    if (
+        target_fmt in ("shorts", "long-form")
+        and config.format == "both"
+        and config.playbook == f"{config.niche}-both"
+    ):
+        return f"{config.niche}-{target_fmt}"
+    return config.playbook
+
+
 def resolve_playbook_path(
-    config: ChannelConfig, workspace: Path | None = None
+    config: ChannelConfig,
+    workspace: Path | None = None,
+    *,
+    fmt: str | None = None,
+    plugins_dir: Path | None = None,
 ) -> tuple[Path | None, str]:
-    """Locate the configured playbook in the workspace or report it as external/missing."""
+    """Locate the configured playbook in the workspace, installed plugins, or report missing."""
     root = (workspace or Path.cwd()).resolve()
+    slug = resolve_playbook_slug(config, fmt=fmt)
     candidates = [
-        (root / config.playbooks_dir / config.playbook, "workspace-playbook"),
-        (root / ".agents" / "skills" / config.playbook, "workspace-skill"),
+        (root / config.playbooks_dir / slug, "workspace-playbook"),
+        (root / ".agents" / "skills" / slug, "workspace-skill"),
     ]
     for path, source in candidates:
         if path.is_dir() and (path / "SKILL.md").is_file():
             return path, source
+
+    p_root = (
+        plugins_dir
+        if plugins_dir is not None
+        else Path(
+            os.environ.get("TUBERUNNER_PLUGINS_DIR")
+            or (Path.home() / ".gemini" / "config" / "plugins")
+        )
+    )
+    if p_root.is_dir():
+        for plugin_dir in sorted(p_root.iterdir(), key=lambda p: p.name):
+            if not plugin_dir.is_dir():
+                continue
+            cand = plugin_dir / "skills" / slug
+            if cand.is_dir() and (cand / "SKILL.md").is_file():
+                return cand, f"installed-plugin:{plugin_dir.name}"
     return None, "external-or-missing"
 
 
@@ -257,7 +327,16 @@ def init_workspace(
 
     channel_slug = slugify(name)
     niche_slug = slugify(niche)
-    playbook_slug = slugify(playbook) if playbook else f"{niche_slug}-{fmt}"
+    if fmt == "both":
+        shorts_slug = f"{niche_slug}-shorts"
+        long_slug = f"{niche_slug}-long-form"
+        playbook_slug = slugify(playbook) if playbook else shorts_slug
+        playbooks_map: dict[str, str] | None = (
+            {"shorts": shorts_slug, "long-form": long_slug} if not playbook else None
+        )
+    else:
+        playbook_slug = slugify(playbook) if playbook else f"{niche_slug}-{fmt}"
+        playbooks_map = None
 
     config = ChannelConfig(
         name=name.strip(),
@@ -267,6 +346,7 @@ def init_workspace(
         playbook=playbook_slug,
         language=language.strip() or "en",
         editor=editor,
+        playbooks=playbooks_map,
     )
 
     config_path = root / CONFIG_FILENAME
@@ -300,9 +380,22 @@ def init_workspace(
     }
 
     if create_playbook:
-        pb_dir = root / config.playbooks_dir / playbook_slug
-        write_blank_playbook(pb_dir, slug=playbook_slug, niche=niche.strip(), fmt=fmt)
-        result["playbook"] = pb_dir
+        if playbooks_map:
+            pb_shorts = root / config.playbooks_dir / playbooks_map["shorts"]
+            pb_long = root / config.playbooks_dir / playbooks_map["long-form"]
+            write_blank_playbook(
+                pb_shorts, slug=playbooks_map["shorts"], niche=niche.strip(), fmt="shorts"
+            )
+            write_blank_playbook(
+                pb_long, slug=playbooks_map["long-form"], niche=niche.strip(), fmt="long-form"
+            )
+            result["playbook"] = pb_shorts
+            result["playbook_shorts"] = pb_shorts
+            result["playbook_long_form"] = pb_long
+        else:
+            pb_dir = root / config.playbooks_dir / playbook_slug
+            write_blank_playbook(pb_dir, slug=playbook_slug, niche=niche.strip(), fmt=fmt)
+            result["playbook"] = pb_dir
 
     return result
 
