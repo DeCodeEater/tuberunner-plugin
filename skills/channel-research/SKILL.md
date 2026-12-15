@@ -19,7 +19,7 @@ Raw downloads go to `research/` (gitignored in your workspace). Never commit raw
 
 ## Areas, Tools, and Files
 
-All tools run from your workspace root via `uv run tuberunner research <tool> ...`:
+All tools run from your workspace root via `tuberunner research <tool> ...`:
 
 | Area | Command | Raw output (`research/...`) | Method guide | Playbook file |
 |---|---|---|---|---|

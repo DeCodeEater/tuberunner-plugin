@@ -10,25 +10,27 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 
 ## Quickstart
 
-1. Install dependencies in the plugin directory:
+1. Install `tuberunner` globally in editable mode so every channel workspace can invoke `tuberunner` directly:
    ```bash
    uv sync
+   uv tool install --editable . --force
+   tuberunner --version
    ```
 2. Initialize a new channel workspace:
    ```bash
-   uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts
+   tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts
    ```
 3. Check workspace status:
    ```bash
-   uv run tuberunner status
+   tuberunner status
    ```
 
 ## CLI Command Reference
 
 | Command | Purpose |
 |---|---|
-| `tuberunner init` | Scaffold a clean channel workspace (`channel.yaml`, `brand/brand.md`, blank 6-area playbook) |
-| `tuberunner status` | Inspect the active workspace, brand guide, and resolved playbook |
+| `tuberunner init` | Scaffold a clean channel workspace (`channel.yaml`, `brand/brand.md`, blank 6-area playbook, or dual `shorts` + `long-form` playbooks for `--format both`) |
+| `tuberunner status [--format shorts\|long-form]` | Inspect the active workspace, brand guide, and resolved playbook(s) |
 | `tuberunner playbook-pack init` | Scaffold a standalone sellable Antigravity add-on playbook plugin (`tuberunner-playbook-<slug>`) |
 | `tuberunner analyze <video> --out-dir <dir>` | Local reference-video analyzer (shot rhythm, LUFS loudness, contact sheet) |
 | `tuberunner research titles\|thumbnails\|metadata\|scripts\|videos\|audio-bgm\|gemini-watch` | Competitor channel research tools |
@@ -37,26 +39,27 @@ An end-to-end **Antigravity plugin** and CLI for running any YouTube channel: wo
 
 ## Blank Playbooks and Add-On Playbook Packs
 
-Every workspace starts with a clean `brand/brand.md` and a blank 6-area niche playbook (`titles`, `thumbnails`, `description-tags`, `scripts`, `visual-editing`, `audio-bgm`) ready to populate from your own competitor research.
+Every workspace starts with a clean `brand/brand.md` and a blank 6-area niche playbook (`titles`, `thumbnails`, `description-tags`, `scripts`, `visual-editing`, `audio-bgm`) ready to populate from your own competitor research. Dual-format channels (`--format both`) scaffold both `<niche>-shorts` and `<niche>-long-form`.
 
 To package a niche playbook as a standalone sellable Antigravity add-on plugin:
 
 ```bash
-uv run tuberunner playbook-pack init --niche "tech-reviews" --format shorts --out ../tuberunner-playbook-tech-reviews-shorts
+tuberunner playbook-pack init --niche "tech-reviews" --format shorts --out ../tuberunner-playbook-tech-reviews-shorts
 ```
 
 Buyers using a pre-built add-on playbook pack or niche extension plugin (such as `tuberunner-movie-recaps` for movie recap channels) can initialize their workspace with `--no-playbook`:
 
 ```bash
-uv run tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts --no-playbook
+tuberunner init --name "My Channel" --niche "tech-reviews" --format shorts --no-playbook
 ```
 
 ## Plugin Layout
 
 - `plugin.json` — Antigravity plugin manifest
 - `mcp_config.json` — Bundled `tuberunner-youtube-analytics` read-only stdio MCP server (`tuberunner-analytics-mcp`)
-- `rules/AGENTS.md` — Always-on workspace, copyright/originality, and media-proxy rules
+- `rules/AGENTS.md` — Scoped workspace, format-resolution, copyright/originality, and media-proxy rules
 - `skills/` — `channel-onboarding`, `channel-research`, `reference-video-analysis`, `channel-analytics`, `video-production`
 - `agents/` — `video-editor`, `script-reviewer`
 - `src/tuberunner/` — Installable Python package and `tuberunner` CLI
+- `docs/architecture/` — Core plugin architecture decision records ([ADR-001](docs/architecture/adr-001-core-plugin-architecture.md))
 - `extras/after-effects/` — Optional generic wipe-captions JSX template

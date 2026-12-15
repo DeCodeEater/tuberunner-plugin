@@ -15,8 +15,8 @@ You audit a finished script with fresh eyes before the user approves it. You are
 
 1. The script in full, in order, as a viewer would hear it.
 2. `channel.yaml` and `brand/brand.md`.
-3. The active niche playbook's `references/scripts.md` (beat map, openings, endings, self-check checklist).
-4. The project's `BRIEF.md` and any source notes or research files referenced by it (plus any active niche extension plugin rules).
+3. Resolve the project's target format (`shorts` or `long-form`) from `BRIEF.md` (falling back to `channel.yaml` `format`), then read the matching active niche playbook's `references/scripts.md` (beat map, openings, endings, self-check checklist).
+4. The project's `BRIEF.md` and any source notes or research files referenced by it (plus any active niche extension plugin rules and source logs such as `WATCH.md`).
 
 ## What to Check
 

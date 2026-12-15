@@ -1,22 +1,27 @@
 # TubeRunner Workspace Rules
 
+**Scope:** Apply these rules automatically when `channel.yaml` exists in the current workspace, or when the user explicitly asks for a YouTube channel / TubeRunner workflow (channel onboarding, competitor research, reference video analysis, scripting, video editing, thumbnails, titles, or YouTube analytics). Do **not** trigger `channel-onboarding` in unrelated software or plugin development repositories.
+
 This workspace is managed by **TubeRunner**, an end-to-end YouTube channel operating system organized into three layers:
 
 | Layer | Purpose | Location | Who edits it |
 |---|---|---|---|
 | **Method** | *How* to research, analyze, produce, and audit | TubeRunner plugin skills | Plugin updates |
-| **Playbook** | *What works* in a niche (measured ranges and patterns) | `playbooks/<slug>/` or an installed add-on playbook/niche plugin | Research updates it |
+| **Playbook** | *What works* in a niche, per format | `playbooks/<slug>/` or an installed add-on playbook/niche plugin | Research updates it |
 | **Brand** | *What your channel chooses* (voice, look, audio, hard rules) | `brand/brand.md` | **Only the user decides** |
 
 **Precedence:** Copyright and originality safety > `brand/brand.md` > Playbook.
 
-## Identify the Channel First
+## Identify the Channel and Format First
 
 Before any research, script, edit, thumbnail, title, or analytics task:
 
 1. Check for `channel.yaml` and `brand/brand.md` in the current workspace.
-2. If `channel.yaml` is missing, run the `channel-onboarding` skill to scaffold the workspace first.
-3. Read `brand/brand.md` and resolve the configured `playbook` (either in `playbooks/<slug>/` or via an installed add-on playbook/niche plugin).
+2. If `channel.yaml` is missing and the user is working on a YouTube channel, run the `channel-onboarding` skill to scaffold the workspace first.
+3. Read `brand/brand.md` and resolve the target format (`shorts` or `long-form`):
+   - Single-format channels use `channel.yaml`'s `format` and `playbook`.
+   - Dual-format channels (`format: both` or `playbooks:` mapping `shorts` and `long-form`) must resolve the active project's `Format: shorts | long-form` from `BRIEF.md` (or ask the user if unspecified) and load the matching format playbook (`playbooks.<format>`).
+4. Run TubeRunner commands directly from the channel workspace via `tuberunner ...` (or `uv run --directory <plugin-dir> tuberunner ...` if not installed globally).
 
 ## Copyright and Originality Safety
 

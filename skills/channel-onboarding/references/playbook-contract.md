@@ -6,9 +6,9 @@ TubeRunner separates **workflow tools** (this core plugin) from **niche playbook
 
 1. **Inside a channel workspace:** `playbooks/<slug>/` (created by `tuberunner init`).
 2. **As a standalone Antigravity add-on playbook pack:** `tuberunner-playbook-<slug>` (created by `tuberunner playbook-pack init`).
-3. **Inside a full Niche Extension Plugin:** e.g. `tuberunner-movie-recaps`, which bundles a niche playbook together with niche-scoped rules (`rules/AGENTS.md`), niche skills, niche agents, and a standalone CLI (`recap`).
+3. **Inside a full Niche Extension Plugin:** e.g. `tuberunner-movie-recaps`, which bundles format-specific niche playbooks (`movie-recaps-shorts` and `movie-recaps-long-form`) together with niche-scoped rules (`rules/AGENTS.md`), niche skills, niche agents, and a standalone CLI (`recap`).
 
-When both exist, `channel.yaml`'s `playbook: <slug>` points to the active slug.
+When both exist, `channel.yaml`'s `playbook: <slug>` (or `playbooks: {shorts: <slug>, long-form: <slug>}` for `format: both` channels) points to the active slug(s). `tuberunner status` resolves playbooks across workspace `playbooks/`, `.agents/skills/`, and installed Antigravity plugins (`~/.gemini/config/plugins/*/skills/`).
 
 ## Required Files Inside a Playbook
 
@@ -49,7 +49,7 @@ corpus:
 To scaffold a clean, standalone Antigravity plugin for any niche:
 
 ```bash
-uv run tuberunner playbook-pack init --niche "<niche>" --format <shorts|long-form|both> --out ../tuberunner-playbook-<slug>
+tuberunner playbook-pack init --niche "<niche>" --format <shorts|long-form|both> --out ../tuberunner-playbook-<slug>
 ```
 
 Populate `skills/<slug>/references/*.md` using `channel-research` findings (with `[measured]` and `[observed]` tags and no source-specific or channel-private leaks), then distribute the generated plugin directory.
